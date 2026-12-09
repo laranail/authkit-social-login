@@ -26,7 +26,7 @@
         "docs": "https://opensource.simtabi.com/documentation/laranail/authkit-social-login/"
     },
     "require": {
-        "php": "^8.4.1 || ^8.5",
+        "php": "^8.5",
         "laranail/authkit": "^0.1.2",
         "laranail/console": "^0.1",
         "laranail/enumerator": "^0.1",

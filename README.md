@@ -6,7 +6,7 @@
 
 > Socialite-backed sign-in, explicit identity linking and account provisioning for AuthKit.
 
-Requires PHP `^8.4.1 || ^8.5` and Laravel `^13.0`. This package is pre-1.0; review
+Requires PHP `^8.5` and Laravel `^13.0`. This package is pre-1.0; review
 [feature scope](docs/feature-scope.md) before choosing the flows to enable.
 
 ## Install

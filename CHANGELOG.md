@@ -9,6 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking for PHP 8.4 consumers:** the PHP floor is now `^8.5` (was `^8.4.1 || ^8.5`). An
+  application on PHP 8.4 stays on the previous release. CI requires PHP 8.5 and runs PHP 8.6 as an
+  informational job that cannot block a merge, since Laravel 13 supports PHP 8.3 to 8.5 only.
 - Run shared facade/config-key guards and two-request state isolation checks alongside real driver-contract and published-config tests.
 - Inject authentication service dependencies; retain documented line-level exceptions for public static compatibility APIs and framework-owned construction.
 

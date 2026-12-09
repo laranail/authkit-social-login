@@ -11,9 +11,10 @@ composer pint
 
 `composer pint-fix` formats PHP before a push. `composer test` currently requests parallel mode;
 the explicit command above is the CI reproduction command. Default local tests use SQLite.
-GitHub Actions runs PHP 8.4/8.5 dependency combinations and PHP 8.5 jobs against MySQL, MariaDB and
-PostgreSQL with coverage disabled. Server database jobs run sequentially; no local database
-installation is required.
+GitHub Actions runs PHP 8.5 with lowest and stable dependencies, PHP 8.5 jobs against MySQL, MariaDB
+and PostgreSQL, and an informational PHP 8.6 job that may fail without blocking a merge (Laravel 13
+supports PHP 8.3 to 8.5 only). Coverage is disabled throughout. Server database jobs run
+sequentially; no local database installation is required.
 
 Provider tests mock remote HTTP responses, including real Socialite driver parsing. They cover
 verified-email boundaries, linked identities, explicit linking, rejection, configuration and
