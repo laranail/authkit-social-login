@@ -31,8 +31,8 @@ The installer publishes `config/laranail/authkit-social-login.php` (tag `laranai
 writes `'providers' => ['google']` into it, publishes the `socials` migration (tag
 `laranail::authkit-social-login-migrations`) unless one is already present, and appends any missing
 `AUTHKIT_GOOGLE_*` variables to `.env` and `.env.example` when those files exist. `--social` accepts
-`google`, `apple`, `x`, `linkedin` and `paypal`, and can be repeated. Run without it in an
-interactive terminal and it asks which providers to enable.
+`google`, `apple`, `x`, `linkedin`, `paypal`, `github` and `facebook`, and can be repeated. Run
+without it in an interactive terminal and it asks which providers to enable.
 
 ## 2. Add the credentials
 
@@ -42,6 +42,7 @@ absolute URL from `APP_URL` at install time. Fill in the client ID and secret Go
 ```env
 AUTHKIT_GOOGLE_CLIENT_ID=
 AUTHKIT_GOOGLE_CLIENT_SECRET=
+# @credential-literal-exempt: a callback URL, not a credential
 AUTHKIT_GOOGLE_REDIRECT=https://your-app.test/auth/social/google/callback
 ```
 
