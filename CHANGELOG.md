@@ -24,6 +24,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Provider authentication success/failure and identity link/unlink events, with metadata-only payloads and idempotent mutation dispatch.
 - Larastan at level 8 over `src/` and `database/` (`composer analyse`), run in CI with a baseline that
   may shrink but never grow, and a guard refusing any baseline entry that means the code cannot work.
+- A documentation guard: exact page count, index footers, README links, one H1 per page, and a
+  two-way check between the environment names the config reads and the ones the docs name.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 
