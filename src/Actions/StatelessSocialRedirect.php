@@ -21,18 +21,21 @@ use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
  * The driver is not made stateless. It runs as it does for a browser, against a session of its own
  * that ApiSignInAttempts keeps for this attempt, so it generates and checks its own `state` and, where
  * enabled, PKCE. See ApiSignInAttempts for the attacks that closes.
+ *
+ * It works on a copy of the driver Socialite caches, given a blank request: this leg reads no input,
+ * so it needs nothing from the framework's request, and the scopes, PKCE and session it sets stay on
+ * the copy instead of on a driver the rest of the process shares.
  */
 class StatelessSocialRedirect implements StatelessSocialRedirectInterface
 {
     public function __construct(
         private readonly SocialiteFactory $socialite,
         private readonly ApiSignInAttempts $attempts,
-        private readonly Request $request,
     ) {}
 
     public function execute(SocialIdentityProviderInterface $provider, string $guard): StatelessSocialRedirectResult
     {
-        $driver = $this->socialite->driver($provider->driver());
+        $driver = clone $this->socialite->driver($provider->driver());
 
         // The same scopes and parameters the browser leg sends, `hd` and `prompt` included.
         \Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions::apply($driver, $provider->slug());
@@ -47,18 +50,14 @@ class StatelessSocialRedirect implements StatelessSocialRedirectInterface
             );
         }
 
-        $session = $this->attempts->attach(driver: $driver, request: $this->request);
+        $session = $this->attempts->attach(driver: $driver, request: new Request);
         $pkce = $this->attempts->usesPkce($provider->slug()) && is_callable([$driver, 'enablePKCE']);
 
-        try {
-            if ($pkce) {
-                $driver->enablePKCE();
-            }
-
-            $url = $driver->redirect()->getTargetUrl();
-        } finally {
-            $this->attempts->detach(driver: $driver, request: $this->request);
+        if ($pkce) {
+            $driver->enablePKCE();
         }
+
+        $url = $driver->redirect()->getTargetUrl();
 
         $state = $this->stateIn($url);
 

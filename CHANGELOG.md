@@ -22,6 +22,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- A provider that cannot be reached, or that answers the code exchange with a 5xx, now reads as
+  unavailable instead of a server error: the API and JSON callbacks answer **503** with
+  `status: unavailable`, the browser callbacks send the user back with a retry message, and a
+  `SocialProviderUnavailableException` naming the provider is reported. It was a 500 on all three
+  callbacks. A provider's 4xx is still a failed sign-in (422).
+- The API redirect leg works on a copy of the driver Socialite caches, with a blank request, so the
+  scopes, PKCE and session it sets no longer land on the driver the rest of the process shares.
+  `StatelessSocialRedirect` no longer takes the framework `Request`.
 - **Breaking for PHP 8.4 consumers:** the PHP floor is now `^8.5` (was `^8.4.1 || ^8.5`). An
   application on PHP 8.4 stays on the previous release. CI requires PHP 8.5 and runs PHP 8.6 as an
   informational job that cannot block a merge, since Laravel 13 supports PHP 8.3 to 8.5 only.

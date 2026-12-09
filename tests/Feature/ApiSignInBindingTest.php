@@ -273,3 +273,20 @@ it('asks the provider for the configured scopes and parameters on the API too', 
         ->and($query['hd'])->toBe('example.com')
         ->and($query['prompt'])->toBe('select_account');
 });
+
+it('leaves the driver Socialite shares untouched when it starts an API sign-in', function (): void {
+    // The redirect leg works on a copy. Before 2026-12 it set scopes, PKCE and a session-bearing
+    // request on the driver Socialite caches for the whole process, and had to put the request back.
+    $sent = [];
+    bindingProvider('google', $sent);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+
+    $shared = app(Laravel\Socialite\Contracts\Factory::class)->driver('google');
+    $scopesBefore = $shared->getScopes();
+
+    expect(urlQuery(beginApiSignIn()['url'])['scope'])->toContain('calendar.readonly');
+
+    expect(app(Laravel\Socialite\Contracts\Factory::class)->driver('google'))->toBe($shared)
+        ->and($shared->getScopes())->toBe($scopesBefore)
+        ->and($shared->getScopes())->not->toContain('https://www.googleapis.com/auth/calendar.readonly');
+});
