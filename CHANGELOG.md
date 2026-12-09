@@ -82,6 +82,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The API sign-in redirect asks for the configured `scopes` and `with` parameters**, as the browser
+  redirect already did. It sent the driver's defaults only, so Google's `hd` domain hint and
+  `prompt=select_account` never reached the provider on the API. Both legs now read them through
+  `Support\ProviderOptions`.
+
 - API sign-in with X failed before returning a URL ("Session store not set on request"), because
   X's driver keeps its PKCE verifier in a session; the attempt now has one. Apple's API redirect now
   keeps the nonce its callback checks, which the stateless exchange had nowhere to keep.

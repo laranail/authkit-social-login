@@ -34,6 +34,9 @@ class StatelessSocialRedirect implements StatelessSocialRedirectInterface
     {
         $driver = $this->socialite->driver($provider->driver());
 
+        // The same scopes and parameters the browser leg sends, `hd` and `prompt` included.
+        \Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions::apply($driver, $provider->slug());
+
         if (! ApiSignInAttempts::required()) {
             if (method_exists($driver, 'stateless')) {
                 $driver = $driver->stateless();

@@ -260,3 +260,16 @@ it('ships the binding on, with an attempt that lives ten minutes at most', funct
         ->and($shipped['api']['binding']['ttl'])->toBeLessThanOrEqual(600)
         ->and($shipped['api']['pkce'])->toBe(['google', 'github', 'x']);
 });
+
+it('asks the provider for the configured scopes and parameters on the API too', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com', 'prompt' => 'select_account']);
+
+    $query = urlQuery(beginApiSignIn()['url']);
+
+    expect($query['scope'])->toContain('calendar.readonly')
+        ->and($query['hd'])->toBe('example.com')
+        ->and($query['prompt'])->toBe('select_account');
+});
