@@ -6,6 +6,8 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\AuthResult;
@@ -13,6 +15,7 @@ use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 class SocialCallbackAction implements SocialCallbackActionInterface
 {
@@ -36,6 +39,8 @@ class SocialCallbackAction implements SocialCallbackActionInterface
         }
         try {
             $socialiteUser = $this->socialite->driver($provider->driver())->user();
+        } catch (ConnectException|ServerException $exception) {
+            throw new SocialProviderUnavailableException($provider->slug(), $exception);
         } catch (InvalidStateException|ClientException) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'web'));
 

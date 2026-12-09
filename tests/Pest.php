@@ -29,3 +29,17 @@ function apiSignInAttempt(string $provider, ?string $state = null): array
         ),
     ];
 }
+
+/** Make Google's code exchange fail with `$failure`, as an outage or a provider error would. */
+function unreachableGoogle(Throwable $failure): void
+{
+    Simtabi\Laranail\AuthKit\Social\Tests\Support\UnreachableGoogleProvider::$failure = $failure;
+
+    // Stateless only so the redirect leg needs no session; the exchange it fails is overridden anyway.
+    Laravel\Socialite\Facades\Socialite::extend('google', fn () => (new Simtabi\Laranail\AuthKit\Social\Tests\Support\UnreachableGoogleProvider(
+        request(),
+        'client-id',
+        Simtabi\Laranail\Package\Tools\Testing\TestCredentials::secret('client'),
+        'https://app.test/auth/social/google/callback',
+    ))->stateless());
+}

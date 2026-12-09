@@ -6,6 +6,8 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\TokenResult;
@@ -15,6 +17,7 @@ use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 /**
  * Completes a social sign-in for a client with no session, and returns an API token.
@@ -104,6 +107,8 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
 
         try {
             $socialiteUser = $driver->user();
+        } catch (ConnectException|ServerException $exception) {
+            throw new SocialProviderUnavailableException($provider->slug(), $exception);
         } catch (InvalidStateException|ClientException) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 

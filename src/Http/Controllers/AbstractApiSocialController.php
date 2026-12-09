@@ -10,6 +10,7 @@ use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 /**
  * Social sign-in for clients with no browser session.
@@ -66,10 +67,20 @@ abstract class AbstractApiSocialController
 
         $request->validate(rules: $rules);
 
-        $result = $callback->execute(
-            provider: $this->resolveProvider(request: $request),
-            guard: $this->guard(),
-        );
+        try {
+            $result = $callback->execute(
+                provider: $this->resolveProvider(request: $request),
+                guard: $this->guard(),
+            );
+        } catch (SocialProviderUnavailableException $exception) {
+            report($exception);
+
+            // 503, not 422: the client should retry, and the account is not the problem.
+            return new JsonResponse(data: [
+                'status'  => 'unavailable',
+                'message' => __('laranail/authkit-social-login::messages.provider_unavailable'),
+            ], status: 503);
+        }
 
         if ($result === null) {
             // Deliberately not more specific. Distinguishing "this address is unverified" from

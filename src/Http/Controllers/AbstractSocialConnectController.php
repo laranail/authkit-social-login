@@ -9,6 +9,7 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 use Simtabi\Laranail\AuthKit\Social\Http\Controllers\Concerns\ResolvesAuthenticatedUser;
 
 /**
@@ -56,6 +57,16 @@ abstract class AbstractSocialConnectController extends AbstractAuthController
             );
         } catch (IdentityLinkException $exception) {
             return $this->refused(request: $request, exception: $exception);
+        } catch (SocialProviderUnavailableException $exception) {
+            report($exception);
+
+            $message = __('laranail/authkit-social-login::messages.provider_unavailable');
+
+            if ($request->expectsJson()) {
+                return $this->jsonResponse(status: 'unavailable', data: ['message' => $message], code: 503);
+            }
+
+            return redirect()->to(path: $this->accountsUrl())->withErrors(provider: ['provider' => $message]);
         }
 
         if ($request->expectsJson()) {

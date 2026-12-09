@@ -12,6 +12,7 @@ use Simtabi\Laranail\AuthKit\Support\AuthResult;
 use Simtabi\Laranail\AuthKit\Contracts\LoginUserInterface;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 abstract class AbstractSocialCallbackController extends AbstractAuthController
 {
@@ -20,10 +21,16 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         SocialCallbackActionInterface $socialAction,
         LoginUserInterface $loginAction,
     ): mixed {
-        $result = $socialAction->execute(
-            request: $request,
-            guard: $this->guard(),
-        );
+        try {
+            $result = $socialAction->execute(
+                request: $request,
+                guard: $this->guard(),
+            );
+        } catch (SocialProviderUnavailableException $exception) {
+            report($exception);
+
+            return $this->unavailable(request: $request, exception: $exception);
+        }
 
         if ($request->expectsJson()) {
             return match ($result->status) {
@@ -63,6 +70,18 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
     protected function passed(Request $request, AuthResult $result): mixed
     {
         return redirect()->intended(default: AuthKit::afterLoginRedirect());
+    }
+
+    /** The provider could not be reached: a 503, and an invitation to try again, not a refusal. */
+    protected function unavailable(Request $request, SocialProviderUnavailableException $exception): mixed
+    {
+        $message = __('laranail/authkit-social-login::messages.provider_unavailable');
+
+        if ($request->expectsJson()) {
+            return $this->jsonResponse(status: 'unavailable', data: ['message' => $message], code: 503);
+        }
+
+        return redirect()->to(path: route('login'))->withErrors(provider: ['email' => $message]);
     }
 
     protected function failed(Request $request, AuthResult $result): mixed

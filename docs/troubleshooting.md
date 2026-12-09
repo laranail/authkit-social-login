@@ -17,6 +17,13 @@ the same provider, within ten minutes, once; behind more than one server, attemp
 cache store (`api.binding.store`). See [Provider setup](social-login.md) and
 [Social sign-in without a session](social-login.md#the-state-and-binding).
 
+## Sign-in answers 503, or says the provider could not be reached
+
+The token exchange with the provider failed on the network or with a 5xx, so this is the provider's
+outage or the server's egress, not the account. Check the reported
+`SocialProviderUnavailableException`: its previous exception is the Guzzle error, with the host and
+status. Confirm the server can reach the provider's token endpoint, then retry.
+
 ## Provider returns an email but sign-in fails
 
 Email-based linking and provisioning require the provider's verified-email claim. GitHub needs

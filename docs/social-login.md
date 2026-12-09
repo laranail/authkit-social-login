@@ -286,6 +286,13 @@ account-linking rules are decided in one place and the API can never grant what 
 A failure returns 422 with a deliberately unspecific message: saying whether an address was
 unverified or already taken tells an unauthenticated caller which addresses have accounts.
 
+When the provider cannot be reached, or answers the code exchange with a server error, the callback
+returns **503** with `status: unavailable` instead: the account is not the problem, and the client
+should retry. The browser callback sends the user back to sign in with the same retry message, and
+the connect callback back to their linked accounts. Each case reports a
+`SocialProviderUnavailableException`, naming the provider and keeping the network or HTTP error as
+its cause, so the outage reaches your logs. A 4xx from the provider is still a failed sign-in.
+
 ## Adding a provider
 
 The accepted route values are the `SocialProvider` enum cases. Adding a provider requires a package change: add its enum case with an arm in `assertsEmailVerified()` — always — and an arm in `hasVerifiedEmail()` naming the claim it reads, if it asserts verification; a provider that asserts nothing short-circuits before that match, so an arm there would never run, add its credentials, redirect, and scopes under `laranail.authkit-social-login`, and ensure Socialite has a driver for that key. First-party Socialite drivers work through the normal `services.<provider>` configuration; a third-party driver must be registered with Socialite's extension mechanism, as PayPal is. Add callback tests for an existing identity, a verified email, an unverified or missing email, and authenticated linking before exposing the new provider.

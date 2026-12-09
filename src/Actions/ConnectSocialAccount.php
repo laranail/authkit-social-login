@@ -7,6 +7,8 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 use LogicException;
 use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\ServerException;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -19,6 +21,7 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 /**
  * Connecting a provider to the account you are already signed into.
@@ -98,6 +101,8 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
 
         try {
             $socialUser = $driver->user();
+        } catch (ConnectException|ServerException $exception) {
+            throw new SocialProviderUnavailableException($provider->slug(), $exception);
         } catch (InvalidStateException|ClientException) {
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
