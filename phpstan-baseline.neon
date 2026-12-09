@@ -37,12 +37,6 @@ parameters:
 			path: src/Actions/ResolveSocialIdentity.php
 
 		-
-			message: '#^Parameter \$default of method Illuminate\\Console\\Command\:\:choice\(\) expects int\|string\|null, array\<int, string\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Commands/InstallSocialLoginCommand.php
-
-		-
 			message: '#^Trait Simtabi\\Laranail\\Enumerator\\Concerns\\HasTransitions requires using class to implement Simtabi\\Laranail\\Enumerator\\Contracts\\Stateful, but Simtabi\\Laranail\\AuthKit\\Social\\Enums\\SocialProvider does not\.$#'
 			identifier: class.missingImplements
 			count: 1

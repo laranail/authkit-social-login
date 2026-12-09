@@ -32,7 +32,7 @@ it('admits no finding that means the code cannot work as written', function (): 
     // holding nothing. It is deliberately NOT a record of how large the baseline is: the baseline is
     // meant to shrink, and a floor tracking its size would have to be lowered on every improvement,
     // which trains the next reader to lower it rather than to ask why it moved. Measured 2026-12-09:
-    // 8 entries. If the baseline is ever emptied for real, drop its include from phpstan.neon and
+    // 7 entries, down from 8 when the installer's choice() default was fixed. If the baseline is ever emptied for real, drop its include from phpstan.neon and
     // delete this test, rather than lowering the floor to zero.
     $entries = preg_match_all('/^\h+identifier: /m', $baseline);
     expect($entries)->toBeGreaterThan(0);

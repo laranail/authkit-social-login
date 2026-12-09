@@ -69,6 +69,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The installer's provider prompt crashed before it appeared. Run without `--social` in an
+  interactive terminal -- the path `docs/getting-started.md` documents -- it passed Symfony's
+  `ChoiceQuestion` an array default, a `TypeError`. A label default is no better: the multiple-choice
+  prompt looks defaults up by key, warns, and retries without limit. The default is now Google's key.
+  Every installer test passed `--social`, so none reached the prompt; two now answer it through the
+  real question helper. Larastan had reported the bug, and the baseline held it.
 - `SocialProvider::hasVerifiedEmail()` short-circuits on `assertsEmailVerified()`. The documented
   takeover guard is both halves; only one was consulted, so the two exhaustive matches were
   expected to agree rather than made to. Nothing was exploitable — the one provider asserting

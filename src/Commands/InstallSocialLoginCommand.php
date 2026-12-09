@@ -86,11 +86,14 @@ class InstallSocialLoginCommand extends Command
 
         if ($requested === [] && $this->input->isInteractive()) {
             $labels = SocialProvider::labels();
-            $default = [$labels[SocialProvider::GOOGLE->value] ?? 'Google'];
+            // The default is the choice's *key* as a string -- the same shape a typed answer
+            // takes. Symfony types it as a scalar, so an array was a TypeError before the prompt
+            // appeared; and its multiple-choice prompt looks each comma-separated default up by key,
+            // so a label warns, and the question helper retries a warning without limit.
             $selected = $this->choice(
                 question: __('laranail/authkit-social-login::messages.installer_choose_providers'),
                 choices: array_values($labels),
-                default: $default,
+                default: (string) array_search(SocialProvider::GOOGLE->value, array_keys($labels), true),
                 multiple: true,
             );
             $requested = array_map(

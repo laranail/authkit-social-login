@@ -32,7 +32,8 @@ writes `'providers' => ['google']` into it, publishes the `socials` migration (t
 `laranail::authkit-social-login-migrations`) unless one is already present, and appends any missing
 `AUTHKIT_GOOGLE_*` variables to `.env` and `.env.example` when those files exist. `--social` accepts
 `google`, `apple`, `x`, `linkedin`, `paypal`, `github` and `facebook`, and can be repeated. Run
-without it in an interactive terminal and it asks which providers to enable.
+without it in an interactive terminal and it asks which providers to enable; pressing Enter takes
+Google.
 
 ## 2. Add the credentials
 
