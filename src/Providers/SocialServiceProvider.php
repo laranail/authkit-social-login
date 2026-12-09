@@ -96,6 +96,11 @@ class SocialServiceProvider extends PackageServiceProvider
         }
 
         $this->app->bind(
+            abstract: Contracts\StatelessSocialRedirectInterface::class,
+            concrete: Actions\StatelessSocialRedirect::class,
+        );
+
+        $this->app->bind(
             abstract: Contracts\StatelessSocialCallbackInterface::class,
             concrete: Actions\StatelessSocialCallback::class,
         );

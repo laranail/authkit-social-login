@@ -6,9 +6,9 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
 
 /**
  * Social sign-in for clients with no browser session.
@@ -27,18 +27,15 @@ abstract class AbstractApiSocialController
     ) {}
 
     /** The URL the client should open to begin sign-in. */
-    public function redirect(Request $request, SocialiteFactory $socialite): JsonResponse
+    public function redirect(Request $request, StatelessSocialRedirectInterface $redirect): JsonResponse
     {
-        $provider = $this->resolveProvider(request: $request);
-        $driver = $socialite->driver($provider->driver());
-
-        if (method_exists($driver, 'stateless')) {
-            $driver = $driver->stateless();
-        }
+        $result = $redirect->execute(
+            provider: $this->resolveProvider(request: $request),
+        );
 
         return new JsonResponse(data: [
             'status' => 'ok',
-            'data'   => ['url' => $driver->redirect()->getTargetUrl()],
+            'data'   => ['url' => $result->url],
         ]);
     }
 
