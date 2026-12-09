@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
+use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\TokenResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
@@ -40,8 +42,19 @@ use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
  * that exchange, because the credentials do not match the code. The client never handles a token we
  * then have to trust.
  *
- * `stateless()` only removes the session-based CSRF state check, which a client with no cookie
- * session cannot participate in. It does not weaken the exchange itself.
+ * ## Why the code must come back with its `state` and binding
+ *
+ * The exchange proves the code was issued to this application. It does not prove it was issued to
+ * *this client*: an attacker can complete sign-in at the provider as themselves and have a victim's
+ * client post that code (login CSRF), or redeem a code that leaked from a log or a redirect. A
+ * browser is protected from both by Socialite's session-bound `state`; an API client has no session,
+ * and until 2026-12 this action called `stateless()`, which dropped that check and put nothing in its
+ * place. ApiSignInAttempts now holds the attempt's session in the cache and gives the client a
+ * binding for it, so the callback is refused unless the `state` and binding match an attempt this
+ * client started, for this provider and guard, within ten minutes, once. Socialite's own state check,
+ * and PKCE where enabled, then run on the exchange as they do in a browser.
+ *
+ * `api.binding.required` = false restores the `stateless()` exchange, and with it both attacks.
  */
 class StatelessSocialCallback implements StatelessSocialCallbackInterface
 {
@@ -50,15 +63,42 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         private readonly ResolveSocialIdentityInterface $resolver,
         private readonly IssueTokenForUserInterface $issuer,
         private \Illuminate\Contracts\Events\Dispatcher $events,
+        private readonly ApiSignInAttempts $attempts,
+        private readonly Request $request,
     ) {}
 
+    /**
+     * Reads `code`, `state` and `binding` from the current request. `state` and `binding` are those
+     * StatelessSocialRedirect handed out; without the binding required, only `code` is read.
+     */
     public function execute(SocialIdentityProviderInterface $provider, string $guard, ?string $tokenName = null): ?TokenResult
     {
         $driver = $this->socialite->driver($provider->driver());
+        $bound = ApiSignInAttempts::required();
 
-        // Guard rather than assume: a custom driver that does not implement stateless() would
-        // otherwise silently perform the session state check and fail for every API client.
-        if (method_exists($driver, 'stateless')) {
+        if ($bound) {
+            $state = $this->request->input('state');
+            $binding = $this->request->input('binding');
+
+            // Spent before the code is exchanged, so a replay is refused even if the exchange fails.
+            $attempt = is_string($state) && is_string($binding)
+                ? $this->attempts->spend(state: $state, binding: $binding, provider: $provider->slug(), guard: $guard)
+                : null;
+
+            if ($attempt === null) {
+                $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
+
+                return null;
+            }
+
+            $this->attempts->attach(driver: $driver, request: $this->request, attributes: $attempt['session']);
+
+            if ($attempt['pkce'] && is_callable([$driver, 'enablePKCE'])) {
+                $driver->enablePKCE();
+            }
+        } elseif (method_exists($driver, 'stateless')) {
+            // Guard rather than assume: a custom driver that does not implement stateless() would
+            // otherwise silently perform the session state check and fail for every API client.
             $driver = $driver->stateless();
         }
 
@@ -68,6 +108,10 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 
             return null;
+        } finally {
+            if ($bound) {
+                $this->attempts->detach(driver: $driver, request: $this->request);
+            }
         }
 
         $providerId = $socialiteUser->getId();

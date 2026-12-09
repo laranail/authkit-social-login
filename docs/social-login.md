@@ -189,15 +189,80 @@ nobody loses a working integration overnight, not because the behaviour is safe.
 A SPA or native client has no cookie session, so the browser flow does not apply. Enable
 `AUTHKIT_SOCIAL_API_ENABLED=true` and two endpoints appear under the core's API prefix:
 
-| Method and path                             | Purpose                                             |
-|---------------------------------------------|-----------------------------------------------------|
-| `GET /api/auth/social/{provider}/redirect`  | Returns the URL the client should open               |
-| `POST /api/auth/social/{provider}/callback` | Takes the returned `code`, returns an API token      |
+| Method and path                             | Purpose                                                           |
+|---------------------------------------------|-------------------------------------------------------------------|
+| `GET /api/auth/social/{provider}/redirect`  | Returns the URL to open, with a `state` and a `binding` to keep    |
+| `POST /api/auth/social/{provider}/callback` | Takes the `code`, `state` and `binding`, returns an API token      |
 
 The client opens the URL in a system browser or web view, the provider redirects back to the URI
 registered for the app — a custom URL scheme for native, a page in the SPA — and the client posts the
-`code` it received. The redirect URI must match this package's `redirect` config, because the
-provider checks it again during the exchange.
+`code` and `state` it received there, with the `binding` from the first response. The redirect URI
+must match this package's `redirect` config, because the provider checks it again during the exchange.
+
+```http
+GET /api/auth/social/google/redirect
+
+200 OK
+Cache-Control: no-store, private
+{"status": "ok", "data": {"url": "https://accounts.google.com/...&state=...", "state": "...", "binding": "..."}}
+```
+
+```http
+POST /api/auth/social/google/callback
+{"code": "<from the redirect URI>", "state": "<from the redirect URI>", "binding": "<from the first response>"}
+
+200 OK
+Cache-Control: no-store, private
+{"status": "ok", "data": {"token": "..."}}
+```
+
+### The `state` and `binding`
+
+A browser is protected from login CSRF by Socialite's `state`, kept in its cookie session. An API
+client has none, so the first leg records the attempt in the cache instead and hands the client two
+values:
+
+- `state` is the value already in the URL. The provider echoes it on the redirect URI; post that one.
+  Check that it equals the `state` you were given before you post, and stop if it does not: a
+  redirect carrying a different `state` is someone else's sign-in.
+- `binding` is a secret that proves this client started the attempt. Keep it in memory only, send it
+  to the callback and nowhere else, and never put it in a URL or a log. The server keeps only its hash.
+
+The callback is refused, with the same 422 as any failed sign-in, unless both match an attempt
+started for the **same provider and guard** in the last ten minutes, and each attempt works **once**.
+A wrong binding does not cancel the real attempt, since anyone who sees the URL sees its `state`. A
+missing `state` or `binding` is a validation error naming the field.
+
+This closes two attacks the old session-less exchange left open (RFC 9700, sections 2.1 and 4.7):
+
+- **Login CSRF.** An attacker signs in at the provider as themselves and has a victim's client post
+  that code; the victim ends up signed into the attacker's account. The attacker's code arrives with
+  the attacker's `state`, which only the attacker's binding unlocks.
+- **Replay of a leaked code.** A code read off a log or an intercepted redirect is useless without
+  the binding, which never passes through the provider, and an attempt is spent before its code is
+  exchanged.
+
+Attempts live in the cache, so every application server must share one store: set
+`AUTHKIT_SOCIAL_API_BINDING_STORE` to it if the default store is per-server. A start the client
+abandons expires on its own.
+
+### PKCE
+
+Google, GitHub and X are also asked for PKCE (S256): the verifier stays in the attempt and goes to
+the provider with the code, so a code is redeemable only beside the attempt that requested it. X
+always uses PKCE. Apple binds its identity token to a nonce kept in the attempt in the same way.
+Facebook, LinkedIn and PayPal get the `state` and binding but no PKCE; add a provider to `api.pkce`
+once its app is configured to accept PKCE from a confidential client.
+
+### Turning the binding off
+
+```dotenv
+AUTHKIT_SOCIAL_API_REQUIRE_BINDING=false
+```
+
+This restores the old exchange: the redirect returns only `url`, and the callback takes only `code`.
+It **removes the API's protection against login CSRF and against the replay of a leaked code**, and
+exists only for a client that cannot be updated in step with the server. Turn it back on once it can.
 
 ### Why this takes a code, not an access token
 
@@ -213,9 +278,8 @@ The obvious shape is "the app signs in with the provider's SDK and posts the acc
   issuer, signature and expiry and never adds `PermittedFor`.
 
 The authorization-code flow has no such hole. This package performs the exchange with its own client
-id and secret, and a code issued to another application fails it. `stateless()` only removes the
-session CSRF state check that a client without cookies cannot participate in; the exchange itself is
-unchanged.
+id and secret, and a code issued to another application fails it. That proves a code was issued to
+*this application*; the `state` and binding above prove it was issued to *this client*.
 
 Both endpoints run the **same** `ResolveSocialIdentity` as the browser flow, so the verification and
 account-linking rules are decided in one place and the API can never grant what a browser could not.

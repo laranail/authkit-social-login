@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- **Breaking for API clients:** session-less social sign-in is bound to the client that started it.
+  The API called Socialite's `stateless()` and put nothing in place of the `state` check it drops,
+  so the callback exchanged any code it was handed: login CSRF and the replay of a leaked code were
+  both open (RFC 9700, sections 2.1 and 4.7). The redirect now returns `state` and a secret `binding`
+  with the URL, and the callback requires both back, for the same provider and guard, within ten
+  minutes, once, compared in constant time and spent before the exchange. The attempt lives in the
+  cache (`api.binding.store`), so Socialite's own state check runs again. Google, GitHub and X are
+  also asked for PKCE (S256), configurable in `api.pkce`. `AUTHKIT_SOCIAL_API_REQUIRE_BINDING=false`
+  restores the old exchange and removes this protection. Both API responses now carry
+  `Cache-Control: no-store`. See `docs/upgrading.md` for the client changes.
+
 ### Changed
 
 - **Breaking for PHP 8.4 consumers:** the PHP floor is now `^8.5` (was `^8.4.1 || ^8.5`). An
@@ -68,6 +81,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   buttons and browser routes after this change.** `enabled` and `api.enabled` are unaffected.
 
 ### Fixed
+
+- API sign-in with X failed before returning a URL ("Session store not set on request"), because
+  X's driver keeps its PKCE verifier in a session; the attempt now has one. Apple's API redirect now
+  keeps the nonce its callback checks, which the stateless exchange had nowhere to keep.
 
 - The installer's provider prompt crashed before it appeared. Run without `--social` in an
   interactive terminal -- the path `docs/getting-started.md` documents -- it passed Symfony's

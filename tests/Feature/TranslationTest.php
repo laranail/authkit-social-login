@@ -21,6 +21,7 @@ it('honors application language-file overrides and retains other package default
     $directory = sys_get_temp_dir() . '/authkit-social-login-translations-' . bin2hex(random_bytes(8));
     $override = $directory . '/vendor/laranail/authkit-social-login/en';
     File::ensureDirectoryExists($override);
+    // @credential-literal-exempt: a translation string for the authentication_failed message key, not a credential.
     File::put($override . '/messages.php', "<?php return ['authentication_failed' => 'Application override'];");
     app('translation.loader')->addPath($directory);
 
@@ -52,5 +53,5 @@ it('uses translated social API failure messages', function (): void {
     app('translator')->addLines(['messages.sign_in_failed' => 'Localized social failure'], 'sw', 'laranail/authkit-social-login');
     app()->setLocale('sw');
     $this->mock(Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface::class)->shouldReceive('execute')->once()->andReturnNull();
-    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code'])->assertUnprocessable()->assertJsonPath('message', 'Localized social failure');
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => 'state', 'binding' => 'binding'])->assertUnprocessable()->assertJsonPath('message', 'Localized social failure');
 });

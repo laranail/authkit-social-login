@@ -15,8 +15,17 @@ php artisan vendor:publish --tag=laranail::authkit-social-login-config
 | `enabled` | bool | `true` | Enables social package behavior. |
 | `providers` | string array | `['google']` | Provider slugs shown by the button component. |
 | `ui` | array | `[]` | Per-provider button label, icon, CSS class, and ordering overrides. |
-| `api.enabled` | bool | `false` | Registers stateless API social sign-in endpoints. |
+| `api.enabled` | bool | `false` | Registers the session-less API social sign-in endpoints. |
+| `api.binding.required` | bool | `true` | Requires each API callback to bring back the `state` and `binding` its redirect issued. `false` removes the API's login-CSRF and code-replay protection; see [Social sign-in without a session](social-login.md#turning-the-binding-off). |
+| `api.binding.ttl` | int | `600` | Seconds an API sign-in attempt stays redeemable. Capped at 600. |
+| `api.binding.store` | ?string | `null` | Cache store holding API sign-in attempts; `null` is the default store. Must be shared by every application server. |
+| `api.pkce` | string array | `['google', 'github', 'x']` | Providers also asked for PKCE (S256) on the API. |
 | `unlink.trust_password_column` | bool | `false` | Allows unlinking the last provider when the application knows a password was chosen. |
+
+Laravel merges a published file over the shipped one a top-level key at a time, so a file published
+before `api.binding` existed has an `api` block without it. The package then falls back to the shipped
+defaults: the binding is required, for ten minutes, in the default store, with PKCE for Google, GitHub
+and X.
 
 ## Web routes
 

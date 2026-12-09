@@ -116,13 +116,14 @@ it('completes GitHub web and API code exchanges using the real driver', function
     if ($existing) {
         User::factory()->create(['email' => 'member@example.com']);
     }
+    // Not stateless on the API either: the attempt's own session carries the state the driver checks.
     realProviderDriver('github', [
         providerResponse(['access_token' => TestCredentials::secret('provider')]),
         providerResponse(providerProfile()),
         providerResponse([['email' => 'member@example.com', 'primary' => true, 'verified' => true]]),
-    ], $api);
+    ], false);
     if ($api) {
-        $this->postJson('/api/auth/social/github/callback', ['code' => 'authorization-code'])->assertOk()->assertJsonStructure(['data' => ['token']]);
+        $this->postJson('/api/auth/social/github/callback', ['code' => 'authorization-code', ...apiSignInAttempt('github')])->assertOk()->assertJsonStructure(['data' => ['token']]);
     } else {
         $this->get('/auth/social/github/callback?code=authorization-code&state=valid-state')->assertRedirect('/dashboard');
         $this->assertAuthenticated();
@@ -156,9 +157,9 @@ it('explicitly connects Facebook then signs in through the linked provider ID wi
 it('signs a linked Facebook identity into web and API through the real driver', function (bool $api): void {
     $user = User::factory()->create();
     app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::FACEBOOK, providerIdentity());
-    realProviderDriver('facebook', [providerResponse(['access_token' => TestCredentials::secret('provider')]), providerResponse(providerProfile())], $api);
+    realProviderDriver('facebook', [providerResponse(['access_token' => TestCredentials::secret('provider')]), providerResponse(providerProfile())], false);
     if ($api) {
-        $this->postJson('/api/auth/social/facebook/callback', ['code' => 'authorization-code'])->assertOk()->assertJsonStructure(['data' => ['token']]);
+        $this->postJson('/api/auth/social/facebook/callback', ['code' => 'authorization-code', ...apiSignInAttempt('facebook')])->assertOk()->assertJsonStructure(['data' => ['token']]);
     } else {
         $this->get('/auth/social/facebook/callback?code=authorization-code&state=valid-state')->assertRedirect('/dashboard');
         $this->assertAuthenticatedAs($user);
@@ -166,9 +167,11 @@ it('signs a linked Facebook identity into web and API through the real driver', 
 })->with([false, true]);
 
 it('rejects cancelled provider exchanges without creating an identity', function (string $provider, bool $api): void {
-    realProviderDriver($provider, [providerResponse(['error' => 'access_denied'], 400)], $api);
+    realProviderDriver($provider, [providerResponse(['error' => 'access_denied'], 400)], false);
     if ($api) {
-        $this->postJson("/api/auth/social/{$provider}/callback", ['code' => 'rejected-code'])->assertUnprocessable();
+        // With a valid attempt, so the refusal is the provider's and not the binding's.
+        $this->postJson("/api/auth/social/{$provider}/callback", ['code' => 'rejected-code', ...apiSignInAttempt($provider)])
+            ->assertUnprocessable()->assertJsonMissingValidationErrors();
     } else {
         $this->get("/auth/social/{$provider}/callback?error=access_denied")->assertRedirect('/login')->assertSessionHasErrors('email');
         $this->assertGuest();
@@ -190,7 +193,8 @@ it('rejects invalid OAuth state without an identity or session', function (strin
 
 it('rejects provider responses without an identity', function (string $provider): void {
     Socialite::fake($provider, providerIdentity(id: null));
-    $this->postJson("/api/auth/social/{$provider}/callback", ['code' => 'authorization-code'])->assertUnprocessable();
+    $this->postJson("/api/auth/social/{$provider}/callback", ['code' => 'authorization-code', ...apiSignInAttempt($provider)])
+        ->assertUnprocessable()->assertJsonMissingValidationErrors();
     expect(Social::query()->count())->toBe(0)->and(User::query()->count())->toBe(0);
 })->with(['github', 'facebook']);
 
