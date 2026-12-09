@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Tests;
 
 use Workbench\App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Laravel\Fortify\FortifyServiceProvider;
 use Laravel\Sanctum\SanctumServiceProvider;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
@@ -16,6 +17,18 @@ use Simtabi\Laranail\AuthKit\Social\Providers\SocialServiceProvider;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * authkit checks new passwords against Have I Been Pwned by default. Answer its range API here,
+     * found in nothing, so no test reaches the network; it fails open anyway, which is how a missing
+     * fake would go unnoticed.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Http::fake(['api.pwnedpasswords.com/range/*' => Http::response('', 200)]);
+    }
+
     protected function getPackageProviders($app): array
     {
         return [
