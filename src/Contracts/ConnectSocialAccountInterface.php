@@ -36,6 +36,13 @@ interface ConnectSocialAccountInterface
      * the existing row unchanged when this user already owns the identity, so a double submission
      * is harmless. Signs nobody in, ever.
      *
+     * `$stateless` is not passed by any route this package registers, and should not be. It drops
+     * Socialite's `state` check, and the link token does not replace it: the token proves which
+     * user started an attempt, not which provider identity comes back. A caller that sets it lets a
+     * victim's client complete a connect with an attacker's code, linking the attacker's provider
+     * identity to the victim's account (RFC 9700, section 4.7). The session-less sign-in binding in
+     * ApiSignInAttempts does not cover this path.
+     *
      * @throws \Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException
      */
     public function complete(Request $request, Authenticatable $user, string $guard, string $callbackUrl, bool $stateless = false): Social;
