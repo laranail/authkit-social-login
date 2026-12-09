@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed -- BREAKING: requires AuthKit 0.2
+
+- `laranail/authkit` is required at `^0.2`, the first release with `AbstractAuthController::presentUser()`,
+  which the callback's JSON branch now sends the user through. Against AuthKit 0.1.x that branch would
+  call a method that does not exist, so the constraint is what keeps the two from being installed together.
+
 ### Security -- the JSON callback no longer sends the encrypted two-factor secret
 
 - A web callback answered as JSON put the signed-in model straight into `data.user`, so any
