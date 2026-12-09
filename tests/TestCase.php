@@ -84,6 +84,8 @@ abstract class TestCase extends BaseTestCase
         \Orchestra\Testbench\load_migration_paths($this->app, [
             dirname(__DIR__) . '/vendor/orchestra/testbench-core/laravel/migrations',
             dirname(__DIR__) . '/vendor/laravel/fortify/database/migrations',
+            // authkit turns account lockout on by default, and every sign-in reads this table.
+            dirname(__DIR__) . '/vendor/laranail/authkit/database/migrations/lockout',
             dirname(__DIR__) . '/vendor/laravel/sanctum/database/migrations',
             dirname(__DIR__) . '/database/migrations/social',
         ]);
