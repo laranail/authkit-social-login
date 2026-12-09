@@ -37,6 +37,12 @@ The normal sequential command collects `tests/Architecture` as well as feature t
   singletons and statics while flushing scoped instances. The first marker must be observed and
   cannot leak into the second request.
 - The credential guard still scans the full test tree, with runtime-generated secrets.
+- `BaselineAdmissibilityTest` refuses any `phpstan-baseline.neon` entry whose identifier means the
+  code cannot work as written (an undefined variable, a missing class or method, unreachable code).
+
+Static analysis is Larastan at level 8 over `src/` and `database/`. Run it with `composer analyse`.
+The baseline may shrink but never grow: CI fails when it gains an entry, so fix a new finding rather
+than regenerating the baseline over it.
 
 For a focused run:
 

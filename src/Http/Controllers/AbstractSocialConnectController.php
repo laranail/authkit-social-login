@@ -9,6 +9,7 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\Concerns\ResolvesAuthenticatedUser;
 
 /**
  * The two legs of connecting a provider to the signed-in account.
@@ -22,12 +23,14 @@ use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
  */
 abstract class AbstractSocialConnectController extends AbstractAuthController
 {
+    use ResolvesAuthenticatedUser;
+
     public function start(Request $request, ConnectSocialAccountInterface $connect): mixed
     {
         try {
             $result = $connect->start(
                 request: $request,
-                user: $request->user($this->guard()),
+                user: $this->authenticatedUser($request, $this->guard()),
                 guard: $this->guard(),
                 callbackUrl: $this->callbackUrl($request),
             );
@@ -47,7 +50,7 @@ abstract class AbstractSocialConnectController extends AbstractAuthController
         try {
             $social = $connect->complete(
                 request: $request,
-                user: $request->user($this->guard()),
+                user: $this->authenticatedUser($request, $this->guard()),
                 guard: $this->guard(),
                 callbackUrl: $this->callbackUrl($request),
             );

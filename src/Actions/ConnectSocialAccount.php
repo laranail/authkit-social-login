@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
+use LogicException;
 use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -12,6 +13,7 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityLinkingInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
@@ -146,11 +148,28 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
      * The connect callback is a different endpoint from the sign-in callback, so the driver's
      * configured `redirect` is wrong for this flow. It has to be set on both legs: the provider
      * records it on the authorize call and checks it again on the token exchange.
+     *
+     * @param SocialiteProvider $driver what `SocialiteFactory::driver()` returns
+     *
+     * @return SocialiteProvider
      */
     private function configure(mixed $driver, string $slug, string $callbackUrl): mixed
     {
         if (method_exists($driver, 'redirectUrl')) {
             $driver = $driver->redirectUrl($callbackUrl);
+        }
+
+        // Socialite's redirectUrl() is fluent and returns the driver itself, so this holds for every
+        // driver it ships. Saying so is what lets the calls below, and the caller's, be checked
+        // against the provider contract rather than against whatever the call happened to return.
+        if (! $driver instanceof SocialiteProvider) {
+            throw new LogicException(sprintf(
+                'laranail/authkit-social-login expected the [%s] Socialite driver to remain a %s after '
+                . 'redirectUrl(); it returned %s.',
+                $slug,
+                SocialiteProvider::class,
+                get_debug_type($driver),
+            ));
         }
 
         $settings = SocialConfig::get($slug, []);

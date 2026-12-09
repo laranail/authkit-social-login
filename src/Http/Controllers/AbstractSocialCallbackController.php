@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 
+use LogicException;
 use Illuminate\Http\Request;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Enums\AuthStatus;
@@ -41,6 +42,16 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
 
     protected function handlePassed(Request $request, AuthResult $result, LoginUserInterface $loginAction): mixed
     {
+        // A passed result always carries its user: AuthResult::passed() is the only constructor
+        // that sets the Passed status, and it requires one. The property is nullable only because
+        // the failed and throttled results share the class. Stated here so a result built any other
+        // way fails naming the cause, instead of as a TypeError inside the login action.
+        if ($result->user === null) {
+            throw new LogicException(
+                'laranail/authkit-social-login was asked to sign in a passed social result that carries no user.',
+            );
+        }
+
         $loginAction->execute(
             user: $result->user,
             guard: $this->guard(),

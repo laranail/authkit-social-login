@@ -97,6 +97,7 @@ class PayPalSocialProvider extends AbstractProvider
         return $data;
     }
 
+    /** @param array<string, mixed> $user the provider's decoded JSON user payload */
     protected function mapUserToObject(array $user): User
     {
         return (new User)
