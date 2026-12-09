@@ -12,6 +12,7 @@ class GitHubSocialProvider extends GithubProvider
 {
     use ConfigTrait;
 
+    /** @param array<string, mixed> $user the provider's decoded JSON user payload */
     protected function mapUserToObject(array $user)
     {
         // With user:email, Socialite replaces the public profile email with the verified primary

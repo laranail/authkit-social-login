@@ -5,16 +5,24 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Simtabi\Laranail\AuthKit\Social\Casts\IdentityProviderCast;
 use Simtabi\Laranail\AuthKit\Social\Database\Factories\SocialFactory;
 
+/**
+ * @property-read (Model&Authenticatable)|null $socialable The account this identity belongs to.
+ *     `morphTo()` can only say Model; the owner is always authenticatable, because
+ *     `CreateSocialAccountAction` is the only writer and takes an `Authenticatable`, and every
+ *     reader already hands the owner on through a native `?Authenticatable` type.
+ */
 class Social extends Model
 {
+    /** @use HasFactory<SocialFactory> */
     use HasFactory;
 
-    /** @var array<int, string> */
+    /** @var list<string> */
     protected $fillable = [
         'socialable_type',
         'socialable_id',
@@ -34,6 +42,7 @@ class Social extends Model
         return new SocialFactory;
     }
 
+    /** @return MorphTo<Model, $this> */
     public function socialable(): MorphTo
     {
         return $this->morphTo();

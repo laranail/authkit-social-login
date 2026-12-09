@@ -15,10 +15,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Standardized the README, documentation navigation, installation and feature-scope guidance;
   added localization and troubleshooting references and corrected stale setup instructions.
 - Aligned contribution guidance and GitHub issue/PR templates with the shared repository conventions.
+- The connect and linked-accounts controllers refuse a request with no authenticated user with a
+  `LogicException` naming the route, and a passed social result with no user is refused before
+  sign-in. Both were a `TypeError` further in; each arises only from a misregistered route.
 
 ### Added
 
 - Provider authentication success/failure and identity link/unlink events, with metadata-only payloads and idempotent mutation dispatch.
+- Larastan at level 8 over `src/` and `database/` (`composer analyse`), run in CI with a baseline that
+  may shrink but never grow, and a guard refusing any baseline entry that means the code cannot work.
+- A documentation guard: exact page count, index footers, README links, one H1 per page, and a
+  two-way check between the environment names the config reads and the ones the docs name.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 

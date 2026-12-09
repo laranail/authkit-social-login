@@ -37,6 +37,16 @@ The normal sequential command collects `tests/Architecture` as well as feature t
   singletons and statics while flushing scoped instances. The first marker must be observed and
   cannot leak into the second request.
 - The credential guard still scans the full test tree, with runtime-generated secrets.
+- `BaselineAdmissibilityTest` refuses any `phpstan-baseline.neon` entry whose identifier means the
+  code cannot work as written (an undefined variable, a missing class or method, unreachable code).
+- `DocumentationStandardTest` holds `docs/` to the documentation standard: an exact page count,
+  the index footer as each page's last line, a README link to every page, one H1 per page, and
+  every `AUTHKIT_*` name the config reads documented, with nothing documented that it does not
+  read. Removed names may appear on [Upgrading](upgrading.md) only.
+
+Static analysis is Larastan at level 8 over `src/` and `database/`. Run it with `composer analyse`.
+The baseline may shrink but never grow: CI fails when it gains an entry, so fix a new finding rather
+than regenerating the baseline over it.
 
 For a focused run:
 

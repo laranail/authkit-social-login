@@ -1,0 +1,49 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$expiresIn\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CreateSocialAccountAction.php
+
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$refreshToken\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CreateSocialAccountAction.php
+
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$token\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CreateSocialAccountAction.php
+
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$expiresIn\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/ResolveSocialIdentity.php
+
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$refreshToken\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/ResolveSocialIdentity.php
+
+		-
+			message: '#^Access to an undefined property Laravel\\Socialite\\Contracts\\User\:\:\$token\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/ResolveSocialIdentity.php
+
+		-
+			message: '#^Parameter \$default of method Illuminate\\Console\\Command\:\:choice\(\) expects int\|string\|null, array\<int, string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Commands/InstallSocialLoginCommand.php
+
+		-
+			message: '#^Trait Simtabi\\Laranail\\Enumerator\\Concerns\\HasTransitions requires using class to implement Simtabi\\Laranail\\Enumerator\\Contracts\\Stateful, but Simtabi\\Laranail\\AuthKit\\Social\\Enums\\SocialProvider does not\.$#'
+			identifier: class.missingImplements
+			count: 1
+			path: src/Enums/SocialProvider.php
