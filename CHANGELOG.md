@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security -- the JSON callback no longer sends the encrypted two-factor secret
+
+- A web callback answered as JSON put the signed-in model straight into `data.user`, so any
+  attribute its `$hidden` did not list went to the client -- Fortify's two-factor secret and
+  recovery codes among them, as ciphertext. It now goes through AuthKit's user presenter, which
+  removes the stored credentials whatever the model says. `tests/Architecture/UserPresentationTest.php`
+  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter; the
+  `laranail/authkit` constraint is raised to it when that release is tagged.
+
 ### Security
 
 - **Breaking for API clients:** session-less social sign-in is bound to the client that started it.

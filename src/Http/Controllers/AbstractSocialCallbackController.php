@@ -34,7 +34,7 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
 
         if ($request->expectsJson()) {
             return match ($result->status) {
-                AuthStatus::Passed => $this->jsonResponse(status: 'passed', data: ['user' => $result->user]),
+                AuthStatus::Passed => $this->jsonResponse(status: 'passed', data: ['user' => $result->user === null ? null : $this->presentUser($result->user)]),
                 AuthStatus::Failed => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
                 default            => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
             };
