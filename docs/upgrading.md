@@ -2,7 +2,8 @@
 
 ## Next release: provider sign-up follows the registration policy
 
-Needs the AuthKit release that ships `RegistrationPolicyInterface` and `AccountStatusInterface`.
+Needs AuthKit 0.3 (`"laranail/authkit": "^0.3"`), the release that ships `RegistrationPolicyInterface`,
+`AccountStatusInterface` and `ChosenPasswordsInterface`.
 
 - **With `laranail.authkit.registration.enabled` false, a provider sign-in no longer creates
   accounts.** Set `laranail.authkit.registration.providers` to `true` to keep provider sign-up while

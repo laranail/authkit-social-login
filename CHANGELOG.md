@@ -19,6 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed -- a provider sign-up asks AuthKit's registration policy
 
+- Requires `laranail/authkit` `^0.3`, the release that ships `RegistrationPolicyInterface`,
+  `AccountStatusInterface` and `ChosenPasswordsInterface`. See [upgrading](docs/upgrading.md).
 - A first sign-in that would create an account now asks AuthKit's `RegistrationPolicyInterface`
   for `RegistrationPath::Provider`. Switching registration off (`laranail.authkit.registration.enabled`)
   used to leave this way in open; it now closes it too, unless `registration.providers` is set to
