@@ -19,11 +19,3 @@ parameters:
     # exceptions it allows carry `@facade-call-exempt:` markers and are deliberate.
     treatPhpDocTypesAsCertain: false
 
-    ignoreErrors:
-        # Deprecated in place, removed in 1.0: the hasher went with provisioning to ProvisionSocialUser.
-        # Dropping it now would shift every later positional constructor argument. Measured
-        # 2026-12-10, nothing in laranail, simtabi or clientwork/simtabi extends this class.
-        -
-            identifier: constructor.unusedParameter
-            path: src/Actions/ResolveSocialIdentity.php
-            count: 1

@@ -13,8 +13,9 @@ Needs the AuthKit release that ships `RegistrationPolicyInterface` and `AccountS
 - `SocialAccountService` takes `ChosenPasswordsInterface $chosenPasswords` as its last constructor
   parameter.
 - `ResolveSocialIdentity` takes `ProvisionSocialUserInterface $provisioner` and the event
-  `Dispatcher $events` after `RegistrationPolicyInterface $registration`. Its `Hasher $hasher`
-  parameter stays in place, unused and deprecated, so positional construction still works.
+  `Dispatcher $events` after `RegistrationPolicyInterface $registration`, and no longer takes the
+  `Hasher $hasher` second parameter, which provisioning made unused. A subclass that overrides the
+  constructor drops it and passes the rest on; the container needs nothing.
 - **A provider sign-up now dispatches `Registered` and `UserRegistered`.** A listener that sends a
   welcome email on `Registered` now sends it for provider sign-ups too. One that assumed a password
   was chosen should check `ChosenPasswordsInterface::chosen()`.

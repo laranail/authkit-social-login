@@ -41,10 +41,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `UserRegistered`, as the password form does, so welcome and onboarding listeners no longer skip
   it. Signing in with an existing account dispatches neither.
 
+### Removed
+
+- The `Hasher $hasher` parameter of `ResolveSocialIdentity`, unused since provisioning moved to
+  `ProvisionSocialUser`, which hashes the random password itself. It was briefly kept and deprecated
+  on this branch, but this release changes the constructor anyway, and nothing constructs the class
+  by hand: measured 2026-12-10 across 197,894 PHP files in the org trees and client work, vendor
+  excluded, no `new ResolveSocialIdentity(`, no subclass and no `makeWith` (positive controls: 3
+  and 3,025). The container builds it, so nothing changes for an application.
+
 ### Deprecated
 
-- The `Hasher $hasher` parameter of `ResolveSocialIdentity`: unused since provisioning moved to
-  `ProvisionSocialUser`, kept so positional construction still works, and removed in 1.0.
 - `unlink.trust_password_column` (`AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD`): read only while
   `password_set_at` is absent, and removed in 1.0. It trusted any non-empty password, including the
   random one provisioning wrote.

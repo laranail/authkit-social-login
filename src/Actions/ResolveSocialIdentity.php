@@ -23,9 +23,6 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
 {
     public function __construct(
         private CreateSocialAccountActionInterface $createSocialAccount,
-        // @deprecated: unused since provisioning moved to ProvisionSocialUser, which hashes the random
-        // password itself. Kept so positional construction still works; removed in 1.0.
-        \Illuminate\Contracts\Hashing\Hasher $hasher,
         private \Illuminate\Contracts\Auth\Factory $auth,
         private \Simtabi\Laranail\AuthKit\Contracts\ClaimAccountInterface $claims,
         private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
