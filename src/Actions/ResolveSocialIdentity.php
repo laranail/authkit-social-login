@@ -27,6 +27,7 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         private \Illuminate\Contracts\Auth\Factory $auth,
         private \Simtabi\Laranail\AuthKit\Contracts\ClaimAccountInterface $claims,
         private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
+        private \Simtabi\Laranail\AuthKit\Contracts\RegistrationPolicyInterface $registration,
     ) {}
 
     public function execute(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser, string $guard): ?Authenticatable
@@ -116,6 +117,13 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         }
 
         if ($email === null || $this->findUserByEmail($userModel, $email) !== null) {
+            return null;
+        }
+
+        // A provider sign-up is registration, so it asks the same policy as the password form:
+        // registration switched off no longer leaves this way in open. A refusal fails like any
+        // other, so the answer does not tell the caller that no account holds this address.
+        if (! $this->registration->allows(\Simtabi\Laranail\AuthKit\Enums\RegistrationPath::Provider, $email)) {
             return null;
         }
 
