@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added -- GitLab, Bitbucket, Slack and Microsoft
 
 - Four providers, each a `SocialProvider` case with its own verification answer. GitLab is read from

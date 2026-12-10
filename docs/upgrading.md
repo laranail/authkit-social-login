@@ -1,6 +1,6 @@
 # Upgrading
 
-## Next release: provider sign-up follows the registration policy
+## 0.2.1 to 0.3.0: provider sign-up follows the registration policy
 
 Needs AuthKit 0.3 (`"laranail/authkit": "^0.3"`), the release that ships `RegistrationPolicyInterface`,
 `AccountStatusInterface` and `ChosenPasswordsInterface`.
