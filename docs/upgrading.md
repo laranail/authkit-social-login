@@ -1,5 +1,16 @@
 # Upgrading
 
+## Next release: provider sign-up follows the registration policy
+
+Needs the AuthKit release that ships `RegistrationPolicyInterface` and `AccountStatusInterface`.
+
+- **With `laranail.authkit.registration.enabled` false, a provider sign-in no longer creates
+  accounts.** Set `laranail.authkit.registration.providers` to `true` to keep provider sign-up while
+  the form stays closed.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface $registration` as its last constructor
+  parameter. A subclass that overrides the constructor passes it on.
+- A disabled account is refused at the end of every callback, by AuthKit. Nothing to change here.
+
 ## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
 
 Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,

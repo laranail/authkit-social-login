@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed -- a provider sign-up asks AuthKit's registration policy
+
+- A first sign-in that would create an account now asks AuthKit's `RegistrationPolicyInterface`
+  for `RegistrationPath::Provider`. Switching registration off (`laranail.authkit.registration.enabled`)
+  used to leave this way in open; it now closes it too, unless `registration.providers` is set to
+  `true`. A refused sign-up writes nothing and fails like any other callback. Existing accounts
+  still sign in.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface` as its last constructor parameter.
+- A disabled account (AuthKit's `AccountStatusInterface`) is refused here too, by AuthKit's
+  `LoginUserInterface` and `IssueTokenForUserInterface`, which every callback ends at.
+
 ## [0.2.1] - 2026-12-10
 
 ### Security -- a provider sign-in claims an unverified account
