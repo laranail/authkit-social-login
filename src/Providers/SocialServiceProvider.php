@@ -74,6 +74,7 @@ class SocialServiceProvider extends PackageServiceProvider
         $this->app->bind(abstract: Contracts\CreateSocialAccountActionInterface::class, concrete: Actions\CreateSocialAccountAction::class);
         $this->app->bind(abstract: Contracts\ConnectSocialAccountInterface::class, concrete: Actions\ConnectSocialAccount::class);
         $this->app->bind(abstract: Contracts\ResolveSocialIdentityInterface::class, concrete: Actions\ResolveSocialIdentity::class);
+        $this->app->bind(abstract: Contracts\ProvisionSocialUserInterface::class, concrete: Actions\ProvisionSocialUser::class);
     }
 
     public function packageBooted(): void
@@ -88,6 +89,10 @@ class SocialServiceProvider extends PackageServiceProvider
         }
 
         SocialConfig::reportLegacyKey();
+
+        // Before the `enabled` gate: identities linked while social login was on still sign their
+        // owner in if it is turned back on, so a claim removes them whatever the switch says now.
+        Event::listen(\Simtabi\Laranail\AuthKit\Events\AccountClaimed::class, \Simtabi\Laranail\AuthKit\Social\Listeners\RemoveLinkedIdentities::class);
 
         // `default: true` matches the shipped config. Reading false when the key is absent would
         // disable social login for anyone who has not published the config file.
@@ -119,6 +124,9 @@ class SocialServiceProvider extends PackageServiceProvider
 
         $this->publishProviderCredentials();
         $this->registerGitHubProvider();
+        $this->registerGitLabProvider();
+        $this->registerBitbucketProvider();
+        $this->registerMicrosoftProvider();
         $this->registerPayPalProvider();
         $this->registerAppleProvider();
         $this->registerContributedProviders();
@@ -156,6 +164,45 @@ class SocialServiceProvider extends PackageServiceProvider
                 $event->extendSocialite(
                     providerName: 'github',
                     providerClass: Services\GitHubSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerGitLabProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'gitlab',
+                    providerClass: Services\GitLabSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerBitbucketProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'bitbucket',
+                    providerClass: Services\BitbucketSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerMicrosoftProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'microsoft',
+                    providerClass: Services\MicrosoftSocialProvider::class,
                 );
             },
         );

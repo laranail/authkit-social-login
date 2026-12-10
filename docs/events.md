@@ -10,13 +10,19 @@ passwords, bearer/provider tokens, authorization codes, recovery values or clien
 | Event | Public payload | Dispatch point |
 | --- | --- | --- |
 | `IdentityLinked` | `userType: string`, `userId: string`, `provider: string`, `socialId: string` | After a new social row is persisted, for explicit connect, verified-email matching or provisioning. Existing links do not emit it again. |
-| `IdentityUnlinked` | `userType: string`, `userId: string`, `provider: string` | After an actual social row is deleted. Refused or repeated removal emits nothing. |
+| `IdentityUnlinked` | `userType: string`, `userId: string`, `provider: string` | After an actual social row is deleted. Refused or repeated removal emits nothing, and nor does a claim removing every link (see [connected accounts](connected-accounts.md)). |
 | `SocialAuthenticationFailed` | `provider: string`, `guard: string`, `surface: string` | A recognized provider callback is rejected. No provider error, email, code or token is included. |
 | `SocialAuthenticationSucceeded` | `userType: string`, `userId: string`, `provider: string`, `guard: string`, `surface: string` | After provider identity acceptance on web, or successful token issuance on API. `surface` is `web` or `api`. |
 
 `userType`/`actorType` are the authenticatable PHP class names; IDs are strings so UUID and integer
 models share one contract. Nullable fields are marked `?`. These are public payloads; listeners
 should use the named properties rather than infer a meaning from dispatch order.
+
+A provider sign-up that creates an account also dispatches two events this package does not own,
+once, after the account and its link exist: Laravel's `Illuminate\Auth\Events\Registered`, with
+the user, and AuthKit's `UserRegistered`, with its type and id. They are the events the password
+form dispatches, so a welcome, onboarding or audit listener hears both ways in. Signing in with an
+account that already exists dispatches neither.
 
 ## Register a listener
 

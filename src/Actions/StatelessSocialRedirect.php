@@ -24,7 +24,8 @@ use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
  *
  * It works on a copy of the driver Socialite caches, given a blank request: this leg reads no input,
  * so it needs nothing from the framework's request, and the scopes, PKCE and session it sets stay on
- * the copy instead of on a driver the rest of the process shares.
+ * the copy instead of on a driver the rest of the process shares. Once the binding is issued the copy
+ * is detached (ApiSignInAttempts::detach()), so the attempt's session is not left on it either.
  */
 class StatelessSocialRedirect implements StatelessSocialRedirectInterface
 {
@@ -51,38 +52,44 @@ class StatelessSocialRedirect implements StatelessSocialRedirectInterface
         }
 
         $session = $this->attempts->attach(driver: $driver, request: new Request);
-        $pkce = $this->attempts->usesPkce($provider->slug()) && is_callable([$driver, 'enablePKCE']);
 
-        if ($pkce) {
-            $driver->enablePKCE();
-        }
+        try {
+            $pkce = $this->attempts->usesPkce($provider->slug()) && is_callable([$driver, 'enablePKCE']);
 
-        $url = $driver->redirect()->getTargetUrl();
+            if ($pkce) {
+                $driver->enablePKCE();
+            }
 
-        $state = $this->stateIn($url);
+            $url = $driver->redirect()->getTargetUrl();
 
-        // Read from the URL rather than the driver's session: the URL is what the provider sees and
-        // echoes back, whatever the driver calls the value internally.
-        if ($state === null) {
-            throw new LogicException(sprintf(
-                'laranail/authkit-social-login cannot bind a session-less [%s] sign-in: its driver put no '
-                . '`state` in the authorization URL. A driver made stateless() elsewhere does this. Set '
-                . 'api.binding.required to false only if you accept losing the API\'s CSRF protection.',
-                $provider->slug(),
-            ));
-        }
+            $state = $this->stateIn($url);
 
-        return new StatelessSocialRedirectResult(
-            url: $url,
-            state: $state,
-            binding: $this->attempts->issue(
+            // Read from the URL rather than the driver's session: the URL is what the provider sees and
+            // echoes back, whatever the driver calls the value internally.
+            if ($state === null) {
+                throw new LogicException(sprintf(
+                    'laranail/authkit-social-login cannot bind a session-less [%s] sign-in: its driver put no '
+                    . '`state` in the authorization URL. A driver made stateless() elsewhere does this. Set '
+                    . 'api.binding.required to false only if you accept losing the API\'s CSRF protection.',
+                    $provider->slug(),
+                ));
+            }
+
+            return new StatelessSocialRedirectResult(
+                url: $url,
                 state: $state,
-                provider: $provider->slug(),
-                guard: $guard,
-                session: $session->all(),
-                pkce: $pkce,
-            ),
-        );
+                binding: $this->attempts->issue(
+                    state: $state,
+                    provider: $provider->slug(),
+                    guard: $guard,
+                    session: $session->all(),
+                    pkce: $pkce,
+                ),
+            );
+        } finally {
+            // The attempt's session now lives in the cache. Nothing on the driver is needed again.
+            $this->attempts->detach(driver: $driver);
+        }
     }
 
     private function stateIn(string $url): ?string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
+use LogicException;
 use Illuminate\Http\Request;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
@@ -14,7 +15,9 @@ use Simtabi\Laranail\AuthKit\Support\TokenResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
@@ -36,9 +39,9 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableExceptio
  *    minted for a *different* application by the same provider. Anyone able to obtain one for their
  *    own app can present it here and be signed in as that provider's user. This is the standard
  *    token-substitution attack on native social login.
- *  - Even Apple's identity token, which is a real JWT, is not audience-checked: the community
- *    provider constrains issuer, signature and expiry (`IssuedBy`, `SignedWith`, `LooseValidAt`)
- *    and never adds `PermittedFor`.
+ *  - Apple's identity token is a real JWT, and the community provider checks its audience and
+ *    nonce from 6.1, this package's floor. Before that it constrained only issuer, signature and
+ *    expiry (`IssuedBy`, `SignedWith`, `LooseValidAt`) and never added `PermittedFor`.
  *
  * The authorization-code flow has no such hole. **We** perform the exchange, with our own client id
  * and secret, against the provider's token endpoint. A code issued to a different application fails
@@ -58,6 +61,18 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableExceptio
  * and PKCE where enabled, then run on the exchange as they do in a browser.
  *
  * `api.binding.required` = false restores the `stateless()` exchange, and with it both attacks.
+ *
+ * ## Why the input is a parameter
+ *
+ * Until 0.2 this read `code`, `state` and `binding` from a Request injected into its constructor, so
+ * it could only be driven by an HTTP request, and an instance shared across requests -- under Octane,
+ * say -- would have read a stale one. It now takes them as a StatelessSocialCallbackInput and reads
+ * nothing from the framework request. The provider's driver still reads its code and state from a
+ * request of its own, so it is given one carrying those two values and the input's provider fields,
+ * such as Apple's `user` object; never the binding. Like StatelessSocialRedirect, it works on a copy
+ * of the driver Socialite caches for the process, so that request, the attempt's session, PKCE and
+ * `stateless()` all stay with this attempt. Once the code is exchanged or refused the copy is detached
+ * (ApiSignInAttempts::detach()), so neither the code nor the attempt's session stays on it.
  */
 class StatelessSocialCallback implements StatelessSocialCallbackInterface
 {
@@ -67,25 +82,27 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         private readonly IssueTokenForUserInterface $issuer,
         private \Illuminate\Contracts\Events\Dispatcher $events,
         private readonly ApiSignInAttempts $attempts,
-        private readonly Request $request,
+        private readonly \Simtabi\Laranail\AuthKit\Contracts\TwoFactorAuthenticationInterface $twoFactor,
+        private readonly \Simtabi\Laranail\AuthKit\Actions\StartTwoFactorChallenge $startChallenge,
     ) {}
 
     /**
-     * Reads `code`, `state` and `binding` from the current request. `state` and `binding` are those
-     * StatelessSocialRedirect handed out; without the binding required, only `code` is read.
+     * `$input` holds the `code`, and the `state` and `binding` StatelessSocialRedirect handed out;
+     * without the binding required, only the code is used.
      */
-    public function execute(SocialIdentityProviderInterface $provider, string $guard, ?string $tokenName = null): ?TokenResult
-    {
-        $driver = $this->socialite->driver($provider->driver());
-        $bound = ApiSignInAttempts::required();
+    public function execute(
+        SocialIdentityProviderInterface $provider,
+        string $guard,
+        StatelessSocialCallbackInput $input,
+        ?string $tokenName = null,
+    ): ?TokenResult {
+        $driver = clone $this->socialite->driver($provider->driver());
+        $request = $this->driverRequest($input);
 
-        if ($bound) {
-            $state = $this->request->input('state');
-            $binding = $this->request->input('binding');
-
+        if (ApiSignInAttempts::required()) {
             // Spent before the code is exchanged, so a replay is refused even if the exchange fails.
-            $attempt = is_string($state) && is_string($binding)
-                ? $this->attempts->spend(state: $state, binding: $binding, provider: $provider->slug(), guard: $guard)
+            $attempt = $input->state !== null && $input->binding !== null
+                ? $this->attempts->spend(state: $input->state, binding: $input->binding, provider: $provider->slug(), guard: $guard)
                 : null;
 
             if ($attempt === null) {
@@ -94,15 +111,19 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
                 return null;
             }
 
-            $this->attempts->attach(driver: $driver, request: $this->request, attributes: $attempt['session']);
+            $this->attempts->attach(driver: $driver, request: $request, attributes: $attempt['session']);
 
             if ($attempt['pkce'] && is_callable([$driver, 'enablePKCE'])) {
                 $driver->enablePKCE();
             }
-        } elseif (method_exists($driver, 'stateless')) {
-            // Guard rather than assume: a custom driver that does not implement stateless() would
-            // otherwise silently perform the session state check and fail for every API client.
-            $driver = $driver->stateless();
+        } else {
+            if (method_exists($driver, 'stateless')) {
+                // Guard rather than assume: a custom driver that does not implement stateless() would
+                // otherwise silently perform the session state check and fail for every API client.
+                $driver = $driver->stateless();
+            }
+
+            $this->giveRequest(driver: $driver, request: $request, provider: $provider->slug());
         }
 
         try {
@@ -114,9 +135,9 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
 
             return null;
         } finally {
-            if ($bound) {
-                $this->attempts->detach(driver: $driver, request: $this->request);
-            }
+            // The code has been exchanged or refused, so neither it nor the attempt's session is
+            // needed on the driver again.
+            $this->attempts->detach(driver: $driver);
         }
 
         $providerId = $socialiteUser->getId();
@@ -141,6 +162,14 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             return null;
         }
 
+        // The provider is a first factor, as a password is. An account with a second factor enrolled
+        // stops at the same challenge a password sign-in does, and no token exists until it is
+        // answered. Asked of the service alone, never of a config flag: enrolment is the authority,
+        // as it is for `Api\LoginController`.
+        if ($this->twoFactor->enabled($user)) {
+            throw new SecondFactorRequired($this->startChallenge->execute($user, $guard));
+        }
+
         $result = $this->issuer->execute(
             user: $user,
             name: $tokenName ?? 'api-social-' . $provider->slug(),
@@ -148,5 +177,43 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationSucceeded($user::class, (string) $user->getAuthIdentifier(), $provider->slug(), $guard, 'api'));
 
         return $result;
+    }
+
+    /**
+     * What the driver reads: the provider's own fields, the code and, when there is one, the state.
+     * Never the binding, which StatelessSocialCallbackInput refuses among the provider fields.
+     */
+    private function driverRequest(StatelessSocialCallbackInput $input): Request
+    {
+        $parameters = [...$input->providerFields, 'code' => $input->code];
+
+        if ($input->state !== null) {
+            $parameters['state'] = $input->state;
+        }
+
+        return Request::create(uri: '/', method: 'POST', parameters: $parameters);
+    }
+
+    /**
+     * Give a driver the request holding this callback's input.
+     *
+     * Refused, rather than skipped, for a driver with no setRequest(): it would read the code from
+     * the request it was built with, which is an input this action does not see. ApiSignInAttempts
+     * refuses such a driver for the same reason while the binding is required.
+     *
+     * @param object $driver what Socialite's factory returned for the provider
+     */
+    private function giveRequest(object $driver, Request $request, string $provider): void
+    {
+        if (! is_callable([$driver, 'setRequest'])) {
+            throw new LogicException(sprintf(
+                'laranail/authkit-social-login cannot pass the [%s] callback\'s code to a %s driver, which has no '
+                . 'setRequest(). Bind it with a driver extending Socialite\'s AbstractProvider.',
+                $provider,
+                $driver::class,
+            ));
+        }
+
+        $driver->setRequest($request);
     }
 }

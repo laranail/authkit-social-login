@@ -18,6 +18,10 @@ also be installed and used on its own.
 | PayPal   | `paypal`    | `https://your-app.test/auth/social/paypal/callback`  | `AUTHKIT_PAYPAL_`          | `email_verified`   |
 | GitHub | `github` | `https://your-app.test/auth/social/github/callback` | `AUTHKIT_GITHUB_` | Verified primary email from `/user/emails` |
 | Facebook | `facebook` | `https://your-app.test/auth/social/facebook/callback` | `AUTHKIT_FACEBOOK_` | None; explicit linking only |
+| GitLab | `gitlab` | `https://your-app.test/auth/social/gitlab/callback` | `AUTHKIT_GITLAB_` | `confirmed_at` on the API v4 user |
+| Bitbucket | `bitbucket` | `https://your-app.test/auth/social/bitbucket/callback` | `AUTHKIT_BITBUCKET_` | Confirmed primary email from `/user/emails` |
+| Slack | `slack` | `https://your-app.test/auth/social/slack/callback` | `AUTHKIT_SLACK_` | `email_verified` |
+| Microsoft | `microsoft` | `https://your-app.test/auth/social/microsoft/callback` | `AUTHKIT_MICROSOFT_` | None; explicit linking only |
 
 Google, Apple, LinkedIn, and PayPal use `email_verified`; X uses `confirmed_email`.
 GitHub uses Socialite's verified primary email selection from `/user/emails` with the
@@ -29,6 +33,25 @@ Facebook supports explicit linking and subsequent login by provider ID. Its retu
 account-level `verified` field are never used to auto-link or provision users. Register or sign in
 through an existing method, confirm your password, then connect Facebook from the social-account
 page. Later Facebook sign-ins work even if Facebook omits the email address.
+
+GitLab is read from REST API v4 (Socialite's own driver still asks for v3) with the `read_user`
+scope, and an address counts as verified when the user's `confirmed_at` is set: GitLab keeps a changed
+address apart, as unconfirmed, until it is confirmed. Set `AUTHKIT_GITLAB_HOST` for a self-managed
+instance. Such an instance vouches for addresses only as far as its own email-confirmation setting, so
+enable GitLab sign-in against one only when it requires confirmation.
+
+Bitbucket uses Socialite's selection from `/user/emails`, which keeps only an address that is both
+`is_primary` and `is_confirmed`, with the `email` scope. Slack signs in through Socialite's
+`slack-openid` driver, whose userinfo carries `email_verified`; the route value stays `slack`, and its
+credentials are published under `services.slack-openid`.
+
+Microsoft (Entra ID and personal accounts) links explicitly, as Facebook does, and never by address.
+Microsoft's own reference says the `email` claim "isn't guaranteed to be correct, and is mutable over
+time" and is never to be used for authorization
+([optional claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)):
+a directory administrator can set any address on a user. The identity is the userinfo `sub`, which
+Microsoft issues per application. `AUTHKIT_MICROSOFT_TENANT` is `common` by default (any account);
+set `organizations`, `consumers`, or one directory's ID or domain to narrow it.
 
 Create an OAuth application in the provider's developer console, add the exact callback URL used by your application, then set its credentials. Google, LinkedIn, and PayPal request OpenID, profile, and email scopes.
 
@@ -50,7 +73,7 @@ AUTHKIT_GOOGLE_CLIENT_SECRET=
 AUTHKIT_GOOGLE_REDIRECT="${APP_URL}/auth/social/google/callback"
 ```
 
-Replace `GOOGLE` with `APPLE`, `X`, `LINKEDIN`, `PAYPAL`, `GITHUB`, or `FACEBOOK` for the other providers. PayPal is sandboxed by default; set `AUTHKIT_PAYPAL_SANDBOX_MODE=false` only when both the callback and credentials are production values. Clear Laravel's configuration cache after changing environment values.
+Replace `GOOGLE` with `APPLE`, `X`, `LINKEDIN`, `PAYPAL`, `GITHUB`, `FACEBOOK`, `GITLAB`, `BITBUCKET`, `SLACK` or `MICROSOFT` for the other providers. PayPal is sandboxed by default; set `AUTHKIT_PAYPAL_SANDBOX_MODE=false` only when both the callback and credentials are production values. Clear Laravel's configuration cache after changing environment values.
 
 ### GitHub and Facebook setup
 
@@ -125,14 +148,89 @@ both GET and POST and bypasses CSRF validation for OAuth provider callbacks.
    signed in**. Finishing a callback while authenticated as a different account is refused: the
    session is never switched to the identity's owner, and the identity is never transferred.
    Its token metadata is refreshed only on an accepted callback.
-2. An unlinked identity is **not** attached to whoever happens to be signed in. Being signed in is
+2. An unlinked identity is **not** attached to whoever happens to be signed in, and with the
+   deprecated `linking.implicit_on_callback` turned on, still not to an account whose address is
+   unverified. Being signed in is
    not consent to add a permanent new way into an account — see
    [Connecting a provider deliberately](#connecting-a-provider-deliberately) below.
 3. For a guest, a matching local email is linked only when the provider asserted it verified that address.
-4. A guest with a trusted verified email and no local account gets a new local account, marked verified, plus a social record.
+   When the local account's own address was never verified, the provider's claim is the first proof
+   of the mailbox, so AuthKit claims the account before the link is made: its password, passkeys,
+   second factor, sessions, tokens and every other linked provider are removed, as a password reset
+   would remove them. Whoever registered the account need not be the person signing in now. See
+   AuthKit's *Pre-registered accounts* page. This needs the user model to implement
+   `MustVerifyEmail`; an application whose model does not cannot tell a proven address from an
+   unproven one, so it should not rely on matching by email.
+4. A guest with a trusted verified email and no local account gets a new local account, marked verified, plus a social record -- when AuthKit's registration policy allows a provider sign-up. With `laranail.authkit.registration.enabled` false, or `registration.providers` false, no account is created and the callback fails like any other, so the answer does not say that no account holds the address. Existing accounts still sign in. See [AuthKit's registration policy](https://github.com/laranail/authkit/blob/main/docs/registration.md#who-may-register).
+   The account is created by `ProvisionSocialUserInterface`, then linked, then announced with
+   Laravel's `Registered` and AuthKit's `UserRegistered`, as the password form announces a
+   registration. See [Provisioning the account](#provisioning-the-account).
 5. A missing email, an unverified email, or an existing matching account without a verification claim fails the callback; it never silently links the account. An unrecognised provider slug returns a 404.
 
 Trust is declared per provider on the `SocialProvider` enum: `assertsEmailVerified()` says whether a provider asserts verification at all, and `hasVerifiedEmail()` reads that provider's own claim out of the raw payload. Both matches are exhaustive, so adding a case forces an explicit decision rather than inheriting one. `hasVerifiedEmail()` also returns `false` immediately when `assertsEmailVerified()` does, so a provider that asserts nothing cannot link on a claim even if its payload carries one — the two answers are made to agree rather than merely expected to. A case that asserts nothing therefore never reaches the claim match, and only a case claiming to verify must declare a claim shape. This is what keeps a provider's email claim from becoming an account-takeover path.
+
+### An account with a second factor
+
+A provider sign-in is a first factor, the way a password is. An account with a second factor
+enrolled is not signed in on the provider alone:
+
+- **In the browser**, the callback stores the pending sign-in under `AuthKit::TWO_FACTOR_PENDING`
+  and redirects to the `two-factor.challenge` route, which authkit-preset registers, exactly as the
+  preset's password login does. Without a challenge page the sign-in is refused with
+  `second_factor_required`, and the user signs in with their password instead.
+- **Over the API**, `StatelessSocialCallbackInterface::execute()` throws `SecondFactorRequired`, and
+  the controller answers `202` with `status: mfa_required` and the same `data` the API password
+  sign-in returns. The client answers it at `POST /api/auth/two-factor/challenge`, which issues the
+  token.
+
+The check runs before `handlePassed()`, so a subclass overriding that cannot sign in past it.
+
+### Provisioning the account
+
+The default `ProvisionSocialUser` creates an instance of the guard's user model with the provider's
+name and verified address, `email_verified_at` set, and a random password nobody knows. An
+application whose users table needs more binds its own:
+
+```php
+use App\Models\Member;
+use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Laravel\Socialite\Contracts\User as SocialiteUser;
+use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
+
+final class ProvisionMember implements ProvisionSocialUserInterface
+{
+    public function create(SocialiteUser $socialUser, string $email, string $guard): Authenticatable
+    {
+        $member = Member::create([
+            'name'     => $socialUser->getName() ?? $email,
+            'email'    => $email,
+            'handle'   => Str::slug($socialUser->getNickname() ?? $socialUser->getId()),
+            'password' => Hash::make(Str::random(32)),
+        ]);
+        $member->markEmailAsVerified();
+
+        return $member;
+    }
+}
+
+// in a service provider's register()
+$this->app->bind(ProvisionSocialUserInterface::class, ProvisionMember::class);
+```
+
+It runs only once the registration policy allowed the sign-up and no account holds the address,
+and the link and the events follow it, so it creates the account and nothing else. An account it
+leaves unverified gets Laravel's verification email from the `Registered` listener, which is the
+point of announcing it.
+
+### Notices
+
+Linking a provider to an existing account -- by connecting it, by a verified-address match, or
+implicitly -- sends the account AuthKit's security notice for `IDENTITY_LINKED`, and removing one
+sends `IDENTITY_UNLINKED`, through `SecurityNoticesInterface` and so under AuthKit's
+`laranail.authkit.security_notices.enabled` setting. A provider that creates the account sends nothing, and neither
+does signing in again with a provider already linked.
 
 ## Connecting a provider deliberately
 
@@ -216,6 +314,11 @@ Cache-Control: no-store, private
 {"status": "ok", "data": {"token": "..."}}
 ```
 
+Post anything else the provider sent back with the code too, under the name it used. Apple sends the
+person's name as a `user` object on the first sign-in only, and nowhere else, so a client that drops
+it loses the name for good. The callback passes those fields on to the provider's driver; it never
+passes the `binding`.
+
 ### The `state` and `binding`
 
 A browser is protected from login CSRF by Socialite's `state`, kept in its cookie session. An API
@@ -264,6 +367,40 @@ This restores the old exchange: the redirect returns only `url`, and the callbac
 It **removes the API's protection against login CSRF and against the replay of a leaked code**, and
 exists only for a client that cannot be updated in step with the server. Turn it back on once it can.
 
+### Calling the callback action yourself
+
+The controller hands the work to `StatelessSocialCallbackInterface`, bound to `StatelessSocialCallback`.
+Its inputs are parameters, so it can be driven from anywhere, not only from an HTTP request:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+
+$token = app(StatelessSocialCallbackInterface::class)->execute(
+    provider: SocialProvider::GOOGLE,
+    guard: 'web',
+    input: new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding),
+);
+```
+
+It returns a `TokenResult`, or `null` for any refusal. It reads nothing from the framework request:
+the provider's driver is given a request of its own holding the input's `code`, `state` and
+`providerFields` -- what else the provider sent back, such as Apple's `user` -- so the binding never
+reaches it. `providerFields` cannot hold a `code`, `state` or `binding`; the input refuses one.
+`StatelessSocialCallbackInput::fromRequest()` builds the input from a validated callback request,
+which is what the shipped controller does, and takes every other named field as a provider field.
+
+### Drivers bound with `Socialite::extend()`
+
+Socialite caches one driver per provider for the whole process. Both API legs work on a copy of it,
+and when a leg is done they call `ApiSignInAttempts::detach()`, which points that copy at a blank
+request: the attempt's session -- its `state`, any PKCE verifier, Apple's nonce -- and the
+callback's `code` are not left on the driver. That matters for a driver of your own that keeps its
+request in an object every copy shares, such as a decorator around another provider: a copy is
+shallow, so without the detach the last attempt's session and code would stay on the shared object
+for the next request in the same worker. A driver needs a `setRequest()` for either leg to use it.
+
 ### Why this takes a code, not an access token
 
 The obvious shape is "the app signs in with the provider's SDK and posts the access token". That is
@@ -274,8 +411,8 @@ The obvious shape is "the app signs in with the provider's SDK and posts the acc
 - A token is therefore accepted purely because the provider says it is valid — including one minted
   for a **different application** by the same provider. Anyone who can obtain a token for their own
   app can present it and be signed in as that provider's user.
-- Even Apple's identity token, a real JWT, is not audience-checked: the community provider constrains
-  issuer, signature and expiry and never adds `PermittedFor`.
+- Apple's identity token is the exception: a real JWT, whose audience `socialiteproviders/apple` 6.1,
+  this package's floor, checks. Every other provider's token would be trusted on the provider's word.
 
 The authorization-code flow has no such hole. This package performs the exchange with its own client
 id and secret, and a code issued to another application fails it. That proves a code was issued to

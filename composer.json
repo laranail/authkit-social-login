@@ -27,21 +27,24 @@
     },
     "require": {
         "php": "^8.5",
-        "laranail/authkit": "^0.2",
+        "laranail/authkit": "^0.3",
         "laranail/console": "^0.1",
         "laranail/enumerator": "^0.1",
         "laranail/package-tools": "^0.1.13",
         "laravel/framework": "^13.0",
         "laravel/socialite": "^5.0",
-        "socialiteproviders/apple": "^5.10 || ^6.0",
+        "socialiteproviders/apple": "^6.1",
         "socialiteproviders/manager": "^4.10"
     },
     "require-dev": {
         "larastan/larastan": "^3.0",
-        "laravel/pint": "^1.0",
+        "laravel/pint": "^1.30",
         "orchestra/testbench": "^11.0",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0"
+    },
+    "conflict": {
+        "lcobucci/jwt": "<4.2"
     },
     "autoload": {
         "psr-4": {
@@ -63,7 +66,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.1.x-dev"
+            "dev-main": "0.3.x-dev"
         }
     },
     "repositories": [

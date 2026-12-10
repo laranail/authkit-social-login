@@ -46,6 +46,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         private IdentityLinkingInterface $linking,
         private CreateSocialAccountActionInterface $createSocialAccount,
         private \Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface $providers,
+        private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
     ) {}
 
     public function start(Request $request, Authenticatable $user, string $guard, string $callbackUrl): SocialConnectResult
@@ -127,11 +128,15 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
             return $existing;
         }
 
-        return $this->createSocialAccount->execute(
+        $social = $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
             socialUser: $socialUser,
         );
+
+        $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_LINKED);
+
+        return $social;
     }
 
     /**

@@ -91,3 +91,36 @@ it('lists only the requesting user’s linked providers', function (): void {
     expect(app(SocialAccountService::class)->forUser($user)->pluck('provider_id')->all())
         ->toBe(['mine']);
 });
+
+function withChosenPasswordColumn(): void
+{
+    (require dirname(__DIR__, 2) . '/vendor/laranail/authkit/database/migrations/password-change/2026_12_10_000100_add_password_set_at_to_users_table.php')->up();
+}
+
+it('lets the last provider go once the holder has chosen a password, per account', function (): void {
+    withChosenPasswordColumn();
+
+    $chose = User::query()->create(['name' => 'Adjoa', 'email' => 'adjoa@example.com', 'password' => Hash::make(Str::random(32))]);
+    $chose->forceFill(['password_set_at' => now()])->save();
+    $provisioned = User::query()->create(['name' => 'Kwesi', 'email' => 'kwesi@example.com', 'password' => Hash::make(Str::random(32))]);
+
+    foreach ([$chose, $provisioned] as $user) {
+        Social::query()->create(['socialable_type' => $user::class, 'socialable_id' => $user->getKey(), 'provider' => 'google', 'provider_id' => 'g-' . $user->getKey()]);
+    }
+
+    $accounts = app(SocialAccountService::class);
+
+    expect($accounts->canUnlink($chose, SocialProvider::GOOGLE))->toBeTrue()
+        ->and($accounts->canUnlink($provisioned, SocialProvider::GOOGLE))->toBeFalse();
+});
+
+it('ignores the deprecated switch once each account can answer for itself', function (): void {
+    withChosenPasswordColumn();
+    config()->set('laranail.authkit-social-login.unlink.trust_password_column', true);
+
+    $provisioned = User::query()->create(['name' => 'Kwesi', 'email' => 'kwesi@example.com', 'password' => Hash::make(Str::random(32))]);
+    Social::query()->create(['socialable_type' => $provisioned::class, 'socialable_id' => $provisioned->getKey(), 'provider' => 'google', 'provider_id' => 'g-kwesi']);
+
+    // The random password provisioning wrote is not one the holder chose, whatever the switch says.
+    expect(app(SocialAccountService::class)->canUnlink($provisioned, SocialProvider::GOOGLE))->toBeFalse();
+});

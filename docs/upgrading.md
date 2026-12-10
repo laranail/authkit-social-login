@@ -1,5 +1,125 @@
 # Upgrading
 
+## 0.2.1 to 0.3.0: provider sign-up follows the registration policy
+
+Needs AuthKit 0.3 (`"laranail/authkit": "^0.3"`), the release that ships `RegistrationPolicyInterface`,
+`AccountStatusInterface` and `ChosenPasswordsInterface`.
+
+- **With `laranail.authkit.registration.enabled` false, a provider sign-in no longer creates
+  accounts.** Set `laranail.authkit.registration.providers` to `true` to keep provider sign-up while
+  the form stays closed.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface $registration` as its last constructor
+  parameter. A subclass that overrides the constructor passes it on.
+- A disabled account is refused at the end of every callback, by AuthKit. Nothing to change here.
+- `SocialAccountService` takes `ChosenPasswordsInterface $chosenPasswords` as its last constructor
+  parameter.
+- `ResolveSocialIdentity` takes `ProvisionSocialUserInterface $provisioner` and the event
+  `Dispatcher $events` after `RegistrationPolicyInterface $registration`, and no longer takes the
+  `Hasher $hasher` second parameter, which provisioning made unused. A subclass that overrides the
+  constructor drops it and passes the rest on; the container needs nothing.
+- **A provider sign-up now dispatches `Registered` and `UserRegistered`.** A listener that sends a
+  welcome email on `Registered` now sends it for provider sign-ups too. One that assumed a password
+  was chosen should check `ChosenPasswordsInterface::chosen()`.
+- **`unlink.trust_password_column` is deprecated.** Publish AuthKit's password-change migrations
+  instead; once `password_set_at` exists the switch is ignored and each account answers for itself.
+
+## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
+
+Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,
+`AccountClaimed` and `StartTwoFactorChallenge`.
+
+- **A provider sign-in matched by address to an unverified account now claims it.** If the user
+  model implements `MustVerifyEmail` and the account's address is unverified, its password,
+  passkeys, second factor, sessions, tokens and other linked providers are removed before the new
+  link is made, and the address is marked verified. A verified account, and a model without the
+  contract, behave as before.
+- **A claim from anywhere removes the account's linked providers**: AuthKit's password reset and
+  emailed sign-in code included. `IdentityUnlinked` is not dispatched for them.
+- **The deprecated implicit link refuses an unverified signed-in account.**
+- **Linking and unlinking send AuthKit's security notice.** An application that sent its own turns
+  them off with AuthKit's `laranail.authkit.security_notices.enabled` setting, which also
+  turns off AuthKit's others.
+- **A provider sign-in stops at the second factor.** An account with one enrolled is no longer
+  signed in, or issued a token, on the provider alone; see *An account with a second factor* in
+  [social login](social-login.md). The browser flow needs authkit-preset's challenge page.
+- **`AbstractSocialCallbackController::__invoke()` gains a `TwoFactorAuthenticationInterface`**
+  parameter. A subclass that overrides `__invoke()` must add it; one that overrides only
+  `handlePassed()`, `passed()` or `failed()` needs nothing.
+- **A caller of `StatelessSocialCallbackInterface::execute()` catches `SecondFactorRequired`.** It
+  is thrown, not returned, so a caller written before this fails rather than receiving a token.
+- **Constructors:** `StatelessSocialCallback` gains `TwoFactorAuthenticationInterface` and AuthKit's
+  `StartTwoFactorChallenge`, as its last parameters. `ResolveSocialIdentity` gains `ClaimAccountInterface` and
+  `SecurityNoticesInterface`, and `ConnectSocialAccount` and `SocialAccountService` gain
+  `SecurityNoticesInterface`, each as the last parameter. All are resolved from the container, so
+  only an application that constructs one itself passes them.
+
+## 0.1.x to 0.2.0: `StatelessSocialCallbackInterface::execute()` takes its input
+
+**Breaking, for PHP code that calls, implements or extends the session-less callback action.** API
+clients are unaffected: `POST /api/auth/social/{provider}/callback` takes the same `code`, `state`
+and `binding` as before. Applications that use the shipped routes and controller need no change.
+
+The method was:
+
+```php
+public function execute(SocialIdentityProviderInterface $provider, string $guard, ?string $tokenName = null): ?TokenResult;
+```
+
+It is now:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
+
+public function execute(
+    SocialIdentityProviderInterface $provider,
+    string $guard,
+    StatelessSocialCallbackInput $input,
+    ?string $tokenName = null,
+): ?TokenResult;
+```
+
+`StatelessSocialCallback` no longer takes `Illuminate\Http\Request` in its constructor and reads
+nothing from the framework request.
+
+### What to change
+
+- **Calling `execute()`.** Pass the input. From a validated callback request, build it with
+  `StatelessSocialCallbackInput::fromRequest($request)`; anywhere else, construct it:
+
+  ```php
+  $token = $callback->execute(
+      provider: SocialProvider::GOOGLE,
+      guard: 'web',
+      input: new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding),
+  );
+  ```
+
+  A token name passed positionally as the third argument is now the fourth; pass it as
+  `tokenName:`. The input refuses a blank `code`, and an empty-string `state` or `binding`, with an
+  `InvalidArgumentException`; pass `null` for an absent one.
+- **Binding your own implementation of the interface.** Add the `$input` parameter and read the code,
+  state and binding from it rather than from a request.
+- **Extending `StatelessSocialCallback`.** A constructor override must stop passing the `Request`.
+- **Overriding `AbstractApiSocialController::callback()`.** Pass
+  `input: StatelessSocialCallbackInput::fromRequest($request)` to the action, after validating.
+- **A Socialite driver with no `setRequest()`.** The action hands the driver a request carrying the
+  input's code and state, so such a driver is now refused with a `LogicException` with the binding
+  off as well as on. Every driver extending Socialite's `AbstractProvider` has the method.
+- **Fields beside the code.** The driver still sees what else the client posts beside the code, such
+  as Apple's `user` object, but now through the input's `providerFields` rather than the live
+  request. `fromRequest()` fills it; when you construct the input yourself, pass them:
+  `new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding, providerFields: ['user' => $user])`.
+  It refuses a `code`, `state` or `binding` among them, so the binding cannot reach the driver.
+
+### Why
+
+The action read its three inputs from a request injected into its constructor. That made it
+callable only from an HTTP request, kept a request-derived value in an object the container could be
+told to share, and under Octane a shared instance would have answered one request with the previous
+one's code. Its inputs are now its parameters, like the family's other actions. It also works on a
+copy of the driver Socialite caches, as the redirect leg already did, so the request, session, PKCE
+and `stateless()` it sets never land on the driver the rest of the process shares.
+
 ## API social sign-in requires a `state` and `binding`
 
 **Breaking, for API clients.** With `api.enabled` on, `POST /api/auth/social/{provider}/callback`
@@ -40,8 +160,8 @@ client sends the binding.
   PKCE, remove its slug from `api.pkce` in the published config.
 - A subclass of `AbstractApiSocialController` that overrides `redirect()` must now take a
   `StatelessSocialRedirectInterface` (the leg moved into that action) and pass the guard. A subclass of
-  `StatelessSocialCallback` that overrides the constructor must also pass `ApiSignInAttempts` and the
-  `Request`.
+  `StatelessSocialCallback` that overrides the constructor must also pass `ApiSignInAttempts`, and no
+  longer the `Request` (see the section above).
 
 ### Why
 

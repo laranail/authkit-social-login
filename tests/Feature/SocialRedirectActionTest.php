@@ -82,15 +82,23 @@ it('exposes Enumerator labels and collection helpers without changing provider v
         'paypal',
         'github',
         'facebook',
+        'gitlab',
+        'bitbucket',
+        'slack',
+        'microsoft',
     ])
         ->and(SocialProvider::labels())->toBe([
-            'google'   => 'Google',
-            'apple'    => 'Apple',
-            'x'        => 'X',
-            'linkedin' => 'LinkedIn',
-            'paypal'   => 'PayPal',
-            'github'   => 'GitHub',
-            'facebook' => 'Facebook',
+            'google'    => 'Google',
+            'apple'     => 'Apple',
+            'x'         => 'X',
+            'linkedin'  => 'LinkedIn',
+            'paypal'    => 'PayPal',
+            'github'    => 'GitHub',
+            'facebook'  => 'Facebook',
+            'gitlab'    => 'GitLab',
+            'bitbucket' => 'Bitbucket',
+            'slack'     => 'Slack',
+            'microsoft' => 'Microsoft',
         ])
         ->and(SocialProvider::collect()->flatValues())->toBe(SocialProvider::values())
         ->and(SocialProvider::GOOGLE->label())->toBe('Google');

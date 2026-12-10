@@ -84,9 +84,9 @@ final class ApiSignInAttempts
     /**
      * Give the driver a session of its own for this attempt, holding `$attributes`.
      *
-     * The driver reads its input from a copy of `$request`, so the `code` and `state` the client
-     * posted are the ones it checks. The copy is the driver's alone: the request itself has no
-     * session, and gains none.
+     * The driver reads its input from a copy of `$request`, so the `code` and `state` it carries are
+     * the ones the driver checks; StatelessSocialCallback passes one holding exactly the callback's
+     * input. The copy is the driver's alone: `$request` itself has no session, and gains none.
      *
      * @param object $driver what Socialite's factory returned for the provider
      * @param array<mixed> $attributes
@@ -113,17 +113,25 @@ final class ApiSignInAttempts
     }
 
     /**
-     * Point the driver back at the request it serves, once an attempt is done with it.
+     * End an attempt's hold on the driver, once the leg that needed it is over.
      *
-     * Socialite's manager caches each driver for the life of the process, so the attempt's own copy
-     * of the request must not outlive the call that needed it.
+     * The driver is pointed at `$request`, or at a blank request with no session and no input, so the
+     * attempt's session -- its `state`, any PKCE verifier, Apple's nonce -- and the callback's `code`
+     * are no longer reachable from it. Both StatelessSocialRedirect and StatelessSocialCallback call
+     * this in a `finally`, on the copy of the driver they work on.
+     *
+     * A copy alone is not enough. Socialite caches one driver per provider for the whole process, and
+     * cloning it is shallow: a driver that keeps its request in an object the copy shares with the
+     * cached one -- a decorator around another provider, say -- would otherwise leave the last
+     * attempt's session and code on that shared object, for the next request in the same worker.
      *
      * @param object $driver what Socialite's factory returned for the provider
+     * @param Request|null $request the request to give the driver; null gives it a blank one
      */
-    public function detach(object $driver, Request $request): void
+    public function detach(object $driver, ?Request $request = null): void
     {
         if (is_callable([$driver, 'setRequest'])) {
-            $driver->setRequest($request);
+            $driver->setRequest($request ?? new Request);
         }
     }
 

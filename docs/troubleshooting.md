@@ -28,7 +28,9 @@ status. Confirm the server can reach the provider's token endpoint, then retry.
 
 Email-based linking and provisioning require the provider's verified-email claim. GitHub needs
 `user:email` and a verified primary address. X needs email access enabled. Facebook requires an
-explicit link first; its email does not prove verification. A linked identity can sign in by ID.
+explicit link first; its email does not prove verification, and the same holds for Microsoft. GitLab
+needs a confirmed address (on a self-managed instance, one that requires confirmation), and Bitbucket a
+confirmed primary address with the `email` scope. A linked identity can sign in by ID.
 Do not weaken these checks to resolve a setup failure.
 
 ## Apple callbacks fail
