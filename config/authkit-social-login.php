@@ -101,6 +101,11 @@ return [
     ],
 
     'unlink' => [
+        /*
+         * @deprecated since the release after 0.2.1, removed in 1.0. Read only while the users table
+         * has no `password_set_at` (AuthKit's password-change migrations): with it, each account says
+         * whether its password was chosen, and this switch is ignored. Publish that migration instead.
+         */
         'trust_password_column' => (bool) env(key: 'AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD', default: false),
     ],
 

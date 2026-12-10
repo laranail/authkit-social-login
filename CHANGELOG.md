@@ -15,6 +15,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `true`. A refused sign-up writes nothing and fails like any other callback. Existing accounts
   still sign in.
 - `ResolveSocialIdentity` takes `RegistrationPolicyInterface` as its last constructor parameter.
+- The last provider can be unlinked exactly when the account's holder chose a password, read from
+  AuthKit's per-account `password_set_at` once its password-change migrations are published.
+  `SocialAccountService` takes `ChosenPasswordsInterface` as its last constructor parameter.
+
+### Deprecated
+
+- `unlink.trust_password_column` (`AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD`): read only while
+  `password_set_at` is absent, and removed in 1.0. It trusted any non-empty password, including the
+  random one provisioning wrote.
 - A disabled account (AuthKit's `AccountStatusInterface`) is refused here too, by AuthKit's
   `LoginUserInterface` and `IssueTokenForUserInterface`, which every callback ends at.
 

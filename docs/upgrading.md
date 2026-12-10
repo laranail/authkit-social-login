@@ -10,6 +10,10 @@ Needs the AuthKit release that ships `RegistrationPolicyInterface` and `AccountS
 - `ResolveSocialIdentity` takes `RegistrationPolicyInterface $registration` as its last constructor
   parameter. A subclass that overrides the constructor passes it on.
 - A disabled account is refused at the end of every callback, by AuthKit. Nothing to change here.
+- `SocialAccountService` takes `ChosenPasswordsInterface $chosenPasswords` as its last constructor
+  parameter.
+- **`unlink.trust_password_column` is deprecated.** Publish AuthKit's password-change migrations
+  instead; once `password_set_at` exists the switch is ignored and each account answers for itself.
 
 ## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
 
