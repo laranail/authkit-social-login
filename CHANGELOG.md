@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Changed -- BREAKING: requires AuthKit 0.2
 
 - `laranail/authkit` is required at `^0.2`, the first release with `AbstractAuthController::presentUser()`,
@@ -19,11 +21,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   attribute its `$hidden` did not list went to the client -- Fortify's two-factor secret and
   recovery codes among them, as ciphertext. It now goes through AuthKit's user presenter, which
   removes the stored credentials whatever the model says. `tests/Architecture/UserPresentationTest.php`
-  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter; the
-  `laranail/authkit` constraint is raised to it when that release is tagged.
+  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter, which
+  is why `laranail/authkit` is required at `^0.2` (above).
 
 ### Security
 
+- **`socialiteproviders/apple` is required at `^6.1`** (was `^5.10 || ^6.0`). 5.x never checked an
+  identity token's audience, so a token Apple issued to another application was accepted; it read
+  the nonce only to copy a matching state into the session, so a token minted for another sign-in
+  was accepted too; and it exchanged the code before checking the state. All three were confirmed
+  against 5.10.0 with the end-to-end Apple test. v0.1.1 allows 5.10, and a `--prefer-lowest`
+  install of it resolves there; 0.2.0 refuses it. Run `composer update socialiteproviders/apple`
+  if your lock holds a 5.x.
+- **`lcobucci/jwt` older than 4.2 is refused** (a `conflict` entry). apple 6.1.0 uses
+  `HasClaimWithValue`, which first ships in lcobucci/jwt 4.2.0, yet declares `^4.1.5 || ^5.0`; with
+  4.1.x installed every Apple callback failed with a 500 (it failed closed: no one was signed in). The
+  `^5.10 || ^6.0` that 0.1.1 allows can reach that pairing too.
 - **Breaking for API clients:** session-less social sign-in is bound to the client that started it.
   The API called Socialite's `stateless()` and put nothing in place of the `state` check it drops,
   so the callback exchanged any code it was handed: login CSRF and the replay of a leaked code were
@@ -37,6 +50,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `StatelessSocialCallbackInterface::execute()` takes its input as a parameter:
+  `execute($provider, $guard, StatelessSocialCallbackInput $input, ?string $tokenName = null)`. The new
+  `final readonly` `StatelessSocialCallbackInput` carries the `code`, `state` and `binding`, and the
+  provider's other fields (`providerFields`, such as Apple's first-sign-in `user` name); it refuses a
+  blank code or a provider field named `code`, `state` or `binding`, keeps all but the state out of
+  stack traces, and has `fromRequest()` for a validated callback request. `StatelessSocialCallback` no longer takes the framework `Request` in its
+  constructor and reads nothing from it: an action holding a request was callable from HTTP only, and
+  a shared instance under Octane would have read a previous request's code. The driver gets a request
+  of its own carrying the code, state and provider fields, on a copy of the driver Socialite caches,
+  so the binding never reaches it and nothing the attempt sets outlives it. A driver with no
+  `setRequest()` is now refused with the binding off too. The HTTP API is unchanged. See
+  `docs/upgrading.md`.
 - A provider that cannot be reached, or that answers the code exchange with a 5xx, now reads as
   unavailable instead of a server error: the API and JSON callbacks answer **503** with
   `status: unavailable`, the browser callbacks send the user back with a retry message, and a
@@ -65,6 +90,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   may shrink but never grow, and a guard refusing any baseline entry that means the code cannot work.
 - A documentation guard: exact page count, index footers, README links, one H1 per page, and a
   two-way check between the environment names the config reads and the ones the docs name.
+- An end-to-end Sign in with Apple test: the redirect, then the `form_post` callback carrying an RS256
+  identity token signed by a key pair made at run time and published as a JWK. It signs a new person
+  in, links an existing account by verified address, and refuses a token signed by another key or an
+  unpublished one, an expired one, one from another issuer, one for another client, one carrying
+  another sign-in's nonce, and a callback with the wrong state before the code is exchanged.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 
@@ -429,6 +459,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/laranail/authkit-social-login/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/laranail/authkit-social-login/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/laranail/authkit-social-login/releases/tag/v0.1.0

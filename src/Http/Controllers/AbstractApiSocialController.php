@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
@@ -71,6 +72,7 @@ abstract class AbstractApiSocialController
             $result = $callback->execute(
                 provider: $this->resolveProvider(request: $request),
                 guard: $this->guard(),
+                input: StatelessSocialCallbackInput::fromRequest($request),
             );
         } catch (SocialProviderUnavailableException $exception) {
             report($exception);

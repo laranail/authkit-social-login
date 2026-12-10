@@ -21,6 +21,15 @@ verified-email boundaries, linked identities, explicit linking, rejection, confi
 installer behavior. They do not contact live providers. Verify credentials, provider approval,
 callbacks and session/cookie handling with a provider test app on your deployed origin.
 
+`tests/Feature/AppleFormPostCallbackTest.php` drives Sign in with Apple through the browser routes:
+the redirect, then Apple's `form_post` callback with an RS256 identity token. It generates the RSA key
+pair when it runs and publishes it as a JWK. The token endpoint is answered by a Guzzle mock handler
+passed in `services.apple.guzzle`, and the keys endpoint by the `socialite:Apple-JWKSet` cache entry the
+driver reads before it would fetch. It needs `socialiteproviders/apple` 6.1 or later, the package's
+floor: 5.x checked neither a token's audience nor its nonce. The package also refuses
+`lcobucci/jwt` before 4.2: apple 6.1 reads `HasClaimWithValue`, which 4.2 introduced, although its own
+constraint still admits 4.1.5, so a lowest install would answer every Apple callback with a 500.
+
 ## Package guard coverage
 
 The normal sequential command collects `tests/Architecture` as well as feature tests:
@@ -58,7 +67,9 @@ XDEBUG_MODE=off vendor/bin/pest --colors=never --no-coverage tests/Architecture 
 Resolve actions, controllers and rules through Laravel's container so their constructor contracts
 are supplied. Manual construction and subclasses with their own constructors must supply or
 forward those dependencies. Public execution methods and static compatibility APIs keep their
-existing signatures.
+existing signatures, except `StatelessSocialCallbackInterface::execute()`, which takes its input as
+a parameter from 0.2.0 (see [Upgrading](upgrading.md)). Drive it with a
+`StatelessSocialCallbackInput`, not a request bound in the container.
 
 ---
 

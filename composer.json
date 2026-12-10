@@ -33,7 +33,7 @@
         "laranail/package-tools": "^0.1.13",
         "laravel/framework": "^13.0",
         "laravel/socialite": "^5.0",
-        "socialiteproviders/apple": "^5.10 || ^6.0",
+        "socialiteproviders/apple": "^6.1",
         "socialiteproviders/manager": "^4.10"
     },
     "require-dev": {
@@ -42,6 +42,9 @@
         "orchestra/testbench": "^11.0",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0"
+    },
+    "conflict": {
+        "lcobucci/jwt": "<4.2"
     },
     "autoload": {
         "psr-4": {

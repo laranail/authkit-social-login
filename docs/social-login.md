@@ -216,6 +216,11 @@ Cache-Control: no-store, private
 {"status": "ok", "data": {"token": "..."}}
 ```
 
+Post anything else the provider sent back with the code too, under the name it used. Apple sends the
+person's name as a `user` object on the first sign-in only, and nowhere else, so a client that drops
+it loses the name for good. The callback passes those fields on to the provider's driver; it never
+passes the `binding`.
+
 ### The `state` and `binding`
 
 A browser is protected from login CSRF by Socialite's `state`, kept in its cookie session. An API
@@ -264,6 +269,30 @@ This restores the old exchange: the redirect returns only `url`, and the callbac
 It **removes the API's protection against login CSRF and against the replay of a leaked code**, and
 exists only for a client that cannot be updated in step with the server. Turn it back on once it can.
 
+### Calling the callback action yourself
+
+The controller hands the work to `StatelessSocialCallbackInterface`, bound to `StatelessSocialCallback`.
+Its inputs are parameters, so it can be driven from anywhere, not only from an HTTP request:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+
+$token = app(StatelessSocialCallbackInterface::class)->execute(
+    provider: SocialProvider::GOOGLE,
+    guard: 'web',
+    input: new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding),
+);
+```
+
+It returns a `TokenResult`, or `null` for any refusal. It reads nothing from the framework request:
+the provider's driver is given a request of its own holding the input's `code`, `state` and
+`providerFields` -- what else the provider sent back, such as Apple's `user` -- so the binding never
+reaches it. `providerFields` cannot hold a `code`, `state` or `binding`; the input refuses one.
+`StatelessSocialCallbackInput::fromRequest()` builds the input from a validated callback request,
+which is what the shipped controller does, and takes every other named field as a provider field.
+
 ### Why this takes a code, not an access token
 
 The obvious shape is "the app signs in with the provider's SDK and posts the access token". That is
@@ -274,8 +303,8 @@ The obvious shape is "the app signs in with the provider's SDK and posts the acc
 - A token is therefore accepted purely because the provider says it is valid — including one minted
   for a **different application** by the same provider. Anyone who can obtain a token for their own
   app can present it and be signed in as that provider's user.
-- Even Apple's identity token, a real JWT, is not audience-checked: the community provider constrains
-  issuer, signature and expiry and never adds `PermittedFor`.
+- Apple's identity token is the exception: a real JWT, whose audience `socialiteproviders/apple` 6.1,
+  this package's floor, checks. Every other provider's token would be trusted on the provider's word.
 
 The authorization-code flow has no such hole. This package performs the exchange with its own client
 id and secret, and a code issued to another application fails it. That proves a code was issued to
