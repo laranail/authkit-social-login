@@ -1,5 +1,35 @@
 # Upgrading
 
+## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
+
+Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,
+`AccountClaimed` and `StartTwoFactorChallenge`.
+
+- **A provider sign-in matched by address to an unverified account now claims it.** If the user
+  model implements `MustVerifyEmail` and the account's address is unverified, its password,
+  passkeys, second factor, sessions, tokens and other linked providers are removed before the new
+  link is made, and the address is marked verified. A verified account, and a model without the
+  contract, behave as before.
+- **A claim from anywhere removes the account's linked providers**: AuthKit's password reset and
+  emailed sign-in code included. `IdentityUnlinked` is not dispatched for them.
+- **The deprecated implicit link refuses an unverified signed-in account.**
+- **Linking and unlinking send AuthKit's security notice.** An application that sent its own turns
+  them off with AuthKit's `laranail.authkit.security_notices.enabled` setting, which also
+  turns off AuthKit's others.
+- **A provider sign-in stops at the second factor.** An account with one enrolled is no longer
+  signed in, or issued a token, on the provider alone; see *An account with a second factor* in
+  [social login](social-login.md). The browser flow needs authkit-preset's challenge page.
+- **`AbstractSocialCallbackController::__invoke()` gains a `TwoFactorAuthenticationInterface`**
+  parameter. A subclass that overrides `__invoke()` must add it; one that overrides only
+  `handlePassed()`, `passed()` or `failed()` needs nothing.
+- **A caller of `StatelessSocialCallbackInterface::execute()` catches `SecondFactorRequired`.** It
+  is thrown, not returned, so a caller written before this fails rather than receiving a token.
+- **Constructors:** `StatelessSocialCallback` gains `TwoFactorAuthenticationInterface` and AuthKit's
+  `StartTwoFactorChallenge`, as its last parameters. `ResolveSocialIdentity` gains `ClaimAccountInterface` and
+  `SecurityNoticesInterface`, and `ConnectSocialAccount` and `SocialAccountService` gain
+  `SecurityNoticesInterface`, each as the last parameter. All are resolved from the container, so
+  only an application that constructs one itself passes them.
+
 ## 0.1.x to 0.2.0: `StatelessSocialCallbackInterface::execute()` takes its input
 
 **Breaking, for PHP code that calls, implements or extends the session-less callback action.** API

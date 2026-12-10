@@ -24,6 +24,10 @@ interface StatelessSocialCallbackInterface
      * Returns null when the attempt is refused or the identity resolves to no user -- a missing or
      * spent binding, an unverified or missing email, or an existing account the provider cannot prove
      * ownership of.
+     *
+     * @throws \Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired when the account has
+     *                                                                          a second factor enrolled;
+     *                                                                          no token is issued
      */
     public function execute(
         SocialIdentityProviderInterface $provider,

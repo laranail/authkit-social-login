@@ -7,6 +7,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
@@ -74,6 +75,13 @@ abstract class AbstractApiSocialController
                 guard: $this->guard(),
                 input: StatelessSocialCallbackInput::fromRequest($request),
             );
+        } catch (SecondFactorRequired $required) {
+            // The same 202 and body a password sign-in gets with a factor enrolled, so a client
+            // answers the challenge the one way whichever first factor it used.
+            return $this->private(new JsonResponse(data: [
+                'status' => 'mfa_required',
+                'data'   => $required->challenge,
+            ], status: 202));
         } catch (SocialProviderUnavailableException $exception) {
             report($exception);
 

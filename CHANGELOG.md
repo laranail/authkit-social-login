@@ -7,6 +7,42 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
+### Security -- a provider sign-in claims an unverified account
+
+- Someone could register in another person's address, never verify it, link their own GitHub
+  account, and keep it: when the address's owner later signed in with Google, the provider was
+  linked to that account and the registrant's password and links survived. A sign-in matched by a
+  provider-verified address to an unverified account now claims it through AuthKit's
+  `ClaimAccountInterface`, which removes everything the registrant could have added, before the new
+  link is made. Applies when the user model implements `MustVerifyEmail`.
+- New listener `Listeners\RemoveLinkedIdentities` removes every linked provider when AuthKit
+  dispatches `AccountClaimed`, so a password reset or an emailed sign-in code that claims an account
+  removes them too.
+- The deprecated `linking.implicit_on_callback` refuses to link to a signed-in account whose
+  address is unverified.
+
+### Security -- a provider sign-in stops at the second factor
+
+- A provider sign-in signed an account with a second factor enrolled straight in, in the browser,
+  and issued it a token over the API, so the factor protected only the password. It now stops at the
+  challenge, as a password sign-in does: the browser is handed to authkit-preset's challenge page
+  under `AuthKit::TWO_FACTOR_PENDING` (or refused when there is none), and the API answers `202
+  mfa_required` with the same body as AuthKit's password sign-in, through the new
+  `Exceptions\SecondFactorRequired`.
+
+### Added -- link and unlink notices
+
+- Linking a provider to an existing account, and unlinking one, sends AuthKit's
+  `AccountSecurityChanged` notice (`IDENTITY_LINKED`, `IDENTITY_UNLINKED`). A provider that creates
+  the account sends nothing.
+
+### Changed
+
+- Requires `laranail/authkit` `^0.2.2`, the release that ships the claim, its event and
+  `StartTwoFactorChallenge`. See [upgrading](docs/upgrading.md).
+
 ### Fixed -- an API sign-in leaves nothing of the attempt on the driver
 
 - Both API legs now end with `ApiSignInAttempts::detach()`, in a `finally`, which points the driver
@@ -470,7 +506,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/laranail/authkit-social-login/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/laranail/authkit-social-login/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/laranail/authkit-social-login/releases/tag/v0.1.0

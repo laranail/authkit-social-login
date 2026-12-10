@@ -89,6 +89,10 @@ class SocialServiceProvider extends PackageServiceProvider
 
         SocialConfig::reportLegacyKey();
 
+        // Before the `enabled` gate: identities linked while social login was on still sign their
+        // owner in if it is turned back on, so a claim removes them whatever the switch says now.
+        Event::listen(\Simtabi\Laranail\AuthKit\Events\AccountClaimed::class, \Simtabi\Laranail\AuthKit\Social\Listeners\RemoveLinkedIdentities::class);
+
         // `default: true` matches the shipped config. Reading false when the key is absent would
         // disable social login for anyone who has not published the config file.
         if (! SocialConfig::get('enabled', true)) {

@@ -24,6 +24,7 @@ class SocialAccountService
 {
     public function __construct(
         private \Illuminate\Contracts\Events\Dispatcher $events,
+        private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
     ) {}
 
     /**
@@ -84,6 +85,7 @@ class SocialAccountService
 
         if ($deleted > 0) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\IdentityUnlinked($user::class, (string) $user->getAuthIdentifier(), $provider->slug()));
+            $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_UNLINKED);
         }
 
         return true;

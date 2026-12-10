@@ -125,14 +125,47 @@ both GET and POST and bypasses CSRF validation for OAuth provider callbacks.
    signed in**. Finishing a callback while authenticated as a different account is refused: the
    session is never switched to the identity's owner, and the identity is never transferred.
    Its token metadata is refreshed only on an accepted callback.
-2. An unlinked identity is **not** attached to whoever happens to be signed in. Being signed in is
+2. An unlinked identity is **not** attached to whoever happens to be signed in, and with the
+   deprecated `linking.implicit_on_callback` turned on, still not to an account whose address is
+   unverified. Being signed in is
    not consent to add a permanent new way into an account — see
    [Connecting a provider deliberately](#connecting-a-provider-deliberately) below.
 3. For a guest, a matching local email is linked only when the provider asserted it verified that address.
+   When the local account's own address was never verified, the provider's claim is the first proof
+   of the mailbox, so AuthKit claims the account before the link is made: its password, passkeys,
+   second factor, sessions, tokens and every other linked provider are removed, as a password reset
+   would remove them. Whoever registered the account need not be the person signing in now. See
+   AuthKit's *Pre-registered accounts* page. This needs the user model to implement
+   `MustVerifyEmail`; an application whose model does not cannot tell a proven address from an
+   unproven one, so it should not rely on matching by email.
 4. A guest with a trusted verified email and no local account gets a new local account, marked verified, plus a social record.
 5. A missing email, an unverified email, or an existing matching account without a verification claim fails the callback; it never silently links the account. An unrecognised provider slug returns a 404.
 
 Trust is declared per provider on the `SocialProvider` enum: `assertsEmailVerified()` says whether a provider asserts verification at all, and `hasVerifiedEmail()` reads that provider's own claim out of the raw payload. Both matches are exhaustive, so adding a case forces an explicit decision rather than inheriting one. `hasVerifiedEmail()` also returns `false` immediately when `assertsEmailVerified()` does, so a provider that asserts nothing cannot link on a claim even if its payload carries one — the two answers are made to agree rather than merely expected to. A case that asserts nothing therefore never reaches the claim match, and only a case claiming to verify must declare a claim shape. This is what keeps a provider's email claim from becoming an account-takeover path.
+
+### An account with a second factor
+
+A provider sign-in is a first factor, the way a password is. An account with a second factor
+enrolled is not signed in on the provider alone:
+
+- **In the browser**, the callback stores the pending sign-in under `AuthKit::TWO_FACTOR_PENDING`
+  and redirects to the `two-factor.challenge` route, which authkit-preset registers, exactly as the
+  preset's password login does. Without a challenge page the sign-in is refused with
+  `second_factor_required`, and the user signs in with their password instead.
+- **Over the API**, `StatelessSocialCallbackInterface::execute()` throws `SecondFactorRequired`, and
+  the controller answers `202` with `status: mfa_required` and the same `data` the API password
+  sign-in returns. The client answers it at `POST /api/auth/two-factor/challenge`, which issues the
+  token.
+
+The check runs before `handlePassed()`, so a subclass overriding that cannot sign in past it.
+
+### Notices
+
+Linking a provider to an existing account -- by connecting it, by a verified-address match, or
+implicitly -- sends the account AuthKit's security notice for `IDENTITY_LINKED`, and removing one
+sends `IDENTITY_UNLINKED`, through `SecurityNoticesInterface` and so under AuthKit's
+`laranail.authkit.security_notices.enabled` setting. A provider that creates the account sends nothing, and neither
+does signing in again with a provider already linked.
 
 ## Connecting a provider deliberately
 

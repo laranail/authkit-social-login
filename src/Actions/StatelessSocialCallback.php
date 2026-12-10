@@ -15,6 +15,7 @@ use Simtabi\Laranail\AuthKit\Support\TokenResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
@@ -81,6 +82,8 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         private readonly IssueTokenForUserInterface $issuer,
         private \Illuminate\Contracts\Events\Dispatcher $events,
         private readonly ApiSignInAttempts $attempts,
+        private readonly \Simtabi\Laranail\AuthKit\Contracts\TwoFactorAuthenticationInterface $twoFactor,
+        private readonly \Simtabi\Laranail\AuthKit\Actions\StartTwoFactorChallenge $startChallenge,
     ) {}
 
     /**
@@ -157,6 +160,14 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 
             return null;
+        }
+
+        // The provider is a first factor, as a password is. An account with a second factor enrolled
+        // stops at the same challenge a password sign-in does, and no token exists until it is
+        // answered. Asked of the service alone, never of a config flag: enrolment is the authority,
+        // as it is for `Api\LoginController`.
+        if ($this->twoFactor->enabled($user)) {
+            throw new SecondFactorRequired($this->startChallenge->execute($user, $guard));
         }
 
         $result = $this->issuer->execute(
