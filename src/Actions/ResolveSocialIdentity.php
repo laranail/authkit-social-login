@@ -23,10 +23,12 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
 {
     public function __construct(
         private CreateSocialAccountActionInterface $createSocialAccount,
-        private \Illuminate\Contracts\Hashing\Hasher $hasher,
         private \Illuminate\Contracts\Auth\Factory $auth,
         private \Simtabi\Laranail\AuthKit\Contracts\ClaimAccountInterface $claims,
         private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
+        private \Simtabi\Laranail\AuthKit\Contracts\RegistrationPolicyInterface $registration,
+        private \Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface $provisioner,
+        private \Illuminate\Contracts\Events\Dispatcher $events,
     ) {}
 
     public function execute(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser, string $guard): ?Authenticatable
@@ -119,13 +121,26 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             return null;
         }
 
-        $user = $this->createUser($userModel, $socialUser, $email);
+        // A provider sign-up is registration, so it asks the same policy as the password form:
+        // registration switched off no longer leaves this way in open. A refusal fails like any
+        // other, so the answer does not tell the caller that no account holds this address.
+        if (! $this->registration->allows(\Simtabi\Laranail\AuthKit\Enums\RegistrationPath::Provider, $email)) {
+            return null;
+        }
+
+        $user = $this->provisioner->create($socialUser, $email, $guard);
 
         $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
             socialUser: $socialUser,
         );
+
+        // A provider sign-up is a registration, so it says so as the password form does: welcome,
+        // onboarding and audit listeners stop skipping it. Laravel's own email-verification listener
+        // sends nothing here, because the provider's address arrives verified.
+        $this->events->dispatch(new \Illuminate\Auth\Events\Registered($user));
+        $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Events\UserRegistered($user::class, (string) $user->getAuthIdentifier()));
 
         return $user;
     }
@@ -173,20 +188,5 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         }
 
         return $userModel::query()->where('email', $email)->first();
-    }
-
-    private function createUser(string $userModel, SocialiteUser $socialUser, string $email): Authenticatable
-    {
-        /** @var Model&Authenticatable $user */
-        $user = new $userModel;
-        $user->forceFill([
-            'name'              => $socialUser->getName() ?? $socialUser->getNickname() ?? '',
-            'email'             => $email,
-            'email_verified_at' => now(),
-            'password'          => $this->hasher->make(Str::random(32)),
-        ]);
-        $user->save();
-
-        return $user;
     }
 }

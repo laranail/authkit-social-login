@@ -1,5 +1,28 @@
 # Upgrading
 
+## 0.2.1 to 0.3.0: provider sign-up follows the registration policy
+
+Needs AuthKit 0.3 (`"laranail/authkit": "^0.3"`), the release that ships `RegistrationPolicyInterface`,
+`AccountStatusInterface` and `ChosenPasswordsInterface`.
+
+- **With `laranail.authkit.registration.enabled` false, a provider sign-in no longer creates
+  accounts.** Set `laranail.authkit.registration.providers` to `true` to keep provider sign-up while
+  the form stays closed.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface $registration` as its last constructor
+  parameter. A subclass that overrides the constructor passes it on.
+- A disabled account is refused at the end of every callback, by AuthKit. Nothing to change here.
+- `SocialAccountService` takes `ChosenPasswordsInterface $chosenPasswords` as its last constructor
+  parameter.
+- `ResolveSocialIdentity` takes `ProvisionSocialUserInterface $provisioner` and the event
+  `Dispatcher $events` after `RegistrationPolicyInterface $registration`, and no longer takes the
+  `Hasher $hasher` second parameter, which provisioning made unused. A subclass that overrides the
+  constructor drops it and passes the rest on; the container needs nothing.
+- **A provider sign-up now dispatches `Registered` and `UserRegistered`.** A listener that sends a
+  welcome email on `Registered` now sends it for provider sign-ups too. One that assumed a password
+  was chosen should check `ChosenPasswordsInterface::chosen()`.
+- **`unlink.trust_password_column` is deprecated.** Publish AuthKit's password-change migrations
+  instead; once `password_set_at` exists the switch is ignored and each account answers for itself.
+
 ## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
 
 Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,

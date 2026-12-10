@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Simtabi\Laranail\AuthKit\Social\Actions;
+
+use Illuminate\Support\Str;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Contracts\Hashing\Hasher;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Laravel\Socialite\Contracts\User as SocialiteUser;
+use Simtabi\Laranail\AuthKit\Support\UserModelResolver;
+use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
+
+/**
+ * The default provisioning: the user model of the guard's provider, with the provider's name and
+ * verified address, and a random password nobody knows. The account has no password of its own
+ * until its holder chooses one, which AuthKit's `password_set_at` records.
+ */
+class ProvisionSocialUser implements ProvisionSocialUserInterface
+{
+    public function __construct(private Hasher $hasher) {}
+
+    public function create(SocialiteUser $socialUser, string $email, string $guard): Authenticatable
+    {
+        $userModel = UserModelResolver::resolve(guard: $guard);
+
+        /** @var Model&Authenticatable $user */
+        $user = new $userModel;
+        $user->forceFill([
+            'name'              => $socialUser->getName() ?? $socialUser->getNickname() ?? '',
+            'email'             => $email,
+            'email_verified_at' => now(),
+            'password'          => $this->hasher->make(Str::random(32)),
+        ]);
+        $user->save();
+
+        return $user;
+    }
+}

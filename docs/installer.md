@@ -3,7 +3,7 @@
 ## Options
 
 Repeat `--social` to select providers: `google`, `apple`, `x`, `linkedin`, `paypal`, `github`,
-`facebook`. `--publish-routes` publishes browser routes; then configure route ownership as described
+`facebook`, `gitlab`, `bitbucket`, `slack`, `microsoft`. `--publish-routes` publishes browser routes; then configure route ownership as described
 in [Social login](social-login.md). Run migrations separately and supply real provider credentials.
 Use `--no-interaction` in provisioning. Selection does not register an application at the provider.
 

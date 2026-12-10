@@ -8,7 +8,9 @@ that is the OAuth package's role.
 | --- | --- |
 | Google, Apple, X, LinkedIn, PayPal | Sign-in/provisioning only with the provider-specific verified-email claim; existing links resolve by provider ID. |
 | GitHub | Verified primary email selected with `user:email`; public profile email alone is insufficient. |
-| Facebook | Explicit linking first; later sign-in by provider ID. No email-based provisioning or automatic linking. |
+| GitLab, Bitbucket | Confirmed address only: GitLab's `confirmed_at`, Bitbucket's confirmed primary address. A self-managed GitLab vouches as far as its own confirmation setting. |
+| Slack | Sign in with Slack (OpenID Connect), on its `email_verified` claim. |
+| Facebook, Microsoft | Explicit linking first; later sign-in by provider ID. No email-based provisioning or automatic linking. Microsoft documents its `email` claim as mutable and not for authorization. |
 
 See [Provider setup](social-login.md#supported-providers-and-setup) for credentials, callback URLs,
 Apple's POST callback and expiring secret, X email access, LinkedIn OpenID and PayPal sandbox mode.

@@ -21,7 +21,7 @@ class InstallSocialLoginCommand extends Command
     private const array INSTALL_STEPS = ['config', 'migrations', 'environment', 'routes'];
 
     protected $signature = 'laranail::authkit-social-login.install
-        {--social=* : Social providers to enable (google, apple, x, linkedin, paypal, github, facebook)}
+        {--social=* : Social providers to enable (google, apple, x, linkedin, paypal, github, facebook, gitlab, bitbucket, slack, microsoft)}
         {--publish-routes : Publish the social web routes for application ownership}
         {--dry-run : Preview installation without changing files}
         {--skip=* : Installation steps to skip (config, migrations, environment, routes)}

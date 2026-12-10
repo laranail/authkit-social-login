@@ -20,7 +20,7 @@ php artisan vendor:publish --tag=laranail::authkit-social-login-config
 | `api.binding.ttl` | int | `600` | Seconds an API sign-in attempt stays redeemable. Capped at 600. |
 | `api.binding.store` | ?string | `null` | Cache store holding API sign-in attempts; `null` is the default store. Must be shared by every application server. |
 | `api.pkce` | string array | `['google', 'github', 'x']` | Providers also asked for PKCE (S256) on the API. |
-| `unlink.trust_password_column` | bool | `false` | Allows unlinking the last provider when the application knows a password was chosen. |
+| `unlink.trust_password_column` | bool | `false` | Deprecated, removed in 1.0. Read only while the users table has no `password_set_at`; see [connected accounts](connected-accounts.md). |
 
 Laravel merges a published file over the shipped one a top-level key at a time, so a file published
 before `api.binding` existed has an `api` block without it. The package then falls back to the shipped

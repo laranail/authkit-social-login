@@ -7,6 +7,59 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added -- GitLab, Bitbucket, Slack and Microsoft
+
+- Four providers, each a `SocialProvider` case with its own verification answer. GitLab is read from
+  REST API v4 (Socialite's driver still asks for v3) and trusts an address whose `confirmed_at` is
+  set; `AUTHKIT_GITLAB_HOST` reaches a self-managed instance. Bitbucket trusts the address
+  `/user/emails` marks primary and confirmed. Slack signs in through `slack-openid` on its
+  `email_verified` claim. Microsoft links explicitly only, like Facebook, because Microsoft documents
+  its `email` claim as mutable and not for authorization; `AUTHKIT_MICROSOFT_TENANT` narrows the
+  directory. Fourteen `AUTHKIT_*` names.
+
+### Changed -- a provider sign-up asks AuthKit's registration policy
+
+- Requires `laranail/authkit` `^0.3`, the release that ships `RegistrationPolicyInterface`,
+  `AccountStatusInterface` and `ChosenPasswordsInterface`. See [upgrading](docs/upgrading.md).
+- A first sign-in that would create an account now asks AuthKit's `RegistrationPolicyInterface`
+  for `RegistrationPath::Provider`. Switching registration off (`laranail.authkit.registration.enabled`)
+  used to leave this way in open; it now closes it too, unless `registration.providers` is set to
+  `true`. A refused sign-up writes nothing and fails like any other callback. Existing accounts
+  still sign in.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface`, `ProvisionSocialUserInterface` and
+  the event `Dispatcher`, appended to its constructor.
+- A disabled account (AuthKit's `AccountStatusInterface`) is refused here too, by AuthKit's
+  `LoginUserInterface` and `IssueTokenForUserInterface`, which every callback ends at.
+- The last provider can be unlinked exactly when the account's holder chose a password, read from
+  AuthKit's per-account `password_set_at` once its password-change migrations are published.
+  `SocialAccountService` takes `ChosenPasswordsInterface` as its last constructor parameter.
+
+### Added
+
+- `ProvisionSocialUserInterface` creates the account a first provider sign-in registers. The
+  default, `ProvisionSocialUser`, does what the resolver did before; an application binds its own
+  to fill more columns.
+- A provider sign-up that creates an account dispatches Laravel's `Registered` and AuthKit's
+  `UserRegistered`, as the password form does, so welcome and onboarding listeners no longer skip
+  it. Signing in with an existing account dispatches neither.
+
+### Removed
+
+- The `Hasher $hasher` parameter of `ResolveSocialIdentity`, unused since provisioning moved to
+  `ProvisionSocialUser`, which hashes the random password itself. It was briefly kept and deprecated
+  on this branch, but this release changes the constructor anyway, and nothing constructs the class
+  by hand: measured 2026-12-10 across 197,894 PHP files in the org trees and client work, vendor
+  excluded, no `new ResolveSocialIdentity(`, no subclass and no `makeWith` (positive controls: 3
+  and 3,025). The container builds it, so nothing changes for an application.
+
+### Deprecated
+
+- `unlink.trust_password_column` (`AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD`): read only while
+  `password_set_at` is absent, and removed in 1.0. It trusted any non-empty password, including the
+  random one provisioning wrote.
+
 ## [0.2.1] - 2026-12-10
 
 ### Security -- a provider sign-in claims an unverified account

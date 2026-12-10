@@ -98,7 +98,7 @@ it('documents every environment variable the config reads, and reads every one i
 
     // Non-vacuity: a regex that stopped matching would make both differences empty and pass.
     // Measured 2026-12-09: the config reads 38 names (35, plus the three for the API sign-in binding).
-    expect($inConfig)->toHaveCount(38);
+    expect($inConfig)->toHaveCount(52);
 
     $documented = [];
     $prefixes = [];
