@@ -58,7 +58,9 @@ XDEBUG_MODE=off vendor/bin/pest --colors=never --no-coverage tests/Architecture 
 Resolve actions, controllers and rules through Laravel's container so their constructor contracts
 are supplied. Manual construction and subclasses with their own constructors must supply or
 forward those dependencies. Public execution methods and static compatibility APIs keep their
-existing signatures.
+existing signatures, except `StatelessSocialCallbackInterface::execute()`, which takes its input as
+a parameter from 0.2.0 (see [Upgrading](upgrading.md)). Drive it with a
+`StatelessSocialCallbackInput`, not a request bound in the container.
 
 ---
 

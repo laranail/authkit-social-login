@@ -264,6 +264,28 @@ This restores the old exchange: the redirect returns only `url`, and the callbac
 It **removes the API's protection against login CSRF and against the replay of a leaked code**, and
 exists only for a client that cannot be updated in step with the server. Turn it back on once it can.
 
+### Calling the callback action yourself
+
+The controller hands the work to `StatelessSocialCallbackInterface`, bound to `StatelessSocialCallback`.
+Its inputs are parameters, so it can be driven from anywhere, not only from an HTTP request:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+
+$token = app(StatelessSocialCallbackInterface::class)->execute(
+    provider: SocialProvider::GOOGLE,
+    guard: 'web',
+    input: new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding),
+);
+```
+
+It returns a `TokenResult`, or `null` for any refusal. It reads nothing from the framework request:
+the provider's driver is given a request of its own holding only the input's `code` and `state`, so
+the binding never reaches it. `StatelessSocialCallbackInput::fromRequest()` builds the input from a
+validated callback request, which is what the shipped controller does.
+
 ### Why this takes a code, not an access token
 
 The obvious shape is "the app signs in with the provider's SDK and posts the access token". That is

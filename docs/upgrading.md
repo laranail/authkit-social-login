@@ -1,5 +1,71 @@
 # Upgrading
 
+## 0.1.x to 0.2.0: `StatelessSocialCallbackInterface::execute()` takes its input
+
+**Breaking, for PHP code that calls, implements or extends the session-less callback action.** API
+clients are unaffected: `POST /api/auth/social/{provider}/callback` takes the same `code`, `state`
+and `binding` as before. Applications that use the shipped routes and controller need no change.
+
+The method was:
+
+```php
+public function execute(SocialIdentityProviderInterface $provider, string $guard, ?string $tokenName = null): ?TokenResult;
+```
+
+It is now:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
+
+public function execute(
+    SocialIdentityProviderInterface $provider,
+    string $guard,
+    StatelessSocialCallbackInput $input,
+    ?string $tokenName = null,
+): ?TokenResult;
+```
+
+`StatelessSocialCallback` no longer takes `Illuminate\Http\Request` in its constructor and reads
+nothing from the framework request.
+
+### What to change
+
+- **Calling `execute()`.** Pass the input. From a validated callback request, build it with
+  `StatelessSocialCallbackInput::fromRequest($request)`; anywhere else, construct it:
+
+  ```php
+  $token = $callback->execute(
+      provider: SocialProvider::GOOGLE,
+      guard: 'web',
+      input: new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding),
+  );
+  ```
+
+  A token name passed positionally as the third argument is now the fourth; pass it as
+  `tokenName:`. The input refuses a blank `code`, and an empty-string `state` or `binding`, with an
+  `InvalidArgumentException`; pass `null` for an absent one.
+- **Binding your own implementation of the interface.** Add the `$input` parameter and read the code,
+  state and binding from it rather than from a request.
+- **Extending `StatelessSocialCallback`.** A constructor override must stop passing the `Request`.
+- **Overriding `AbstractApiSocialController::callback()`.** Pass
+  `input: StatelessSocialCallbackInput::fromRequest($request)` to the action, after validating.
+- **A Socialite driver with no `setRequest()`.** The action hands the driver a request carrying the
+  input's code and state, so such a driver is now refused with a `LogicException` with the binding
+  off as well as on. Every driver extending Socialite's `AbstractProvider` has the method.
+- **Fields beside the code.** The driver now sees the `code` and `state` and nothing else the client
+  posted. A client that sent extra fields to the API callback, such as Apple's `user` object, no
+  longer has them reach the driver; the API body was only ever documented as `code`, `state` and
+  `binding`.
+
+### Why
+
+The action read its three inputs from a request injected into its constructor. That made it
+callable only from an HTTP request, kept a request-derived value in an object the container could be
+told to share, and under Octane a shared instance would have answered one request with the previous
+one's code. Its inputs are now its parameters, like the family's other actions. It also works on a
+copy of the driver Socialite caches, as the redirect leg already did, so the request, session, PKCE
+and `stateless()` it sets never land on the driver the rest of the process shares.
+
 ## API social sign-in requires a `state` and `binding`
 
 **Breaking, for API clients.** With `api.enabled` on, `POST /api/auth/social/{provider}/callback`
@@ -40,8 +106,8 @@ client sends the binding.
   PKCE, remove its slug from `api.pkce` in the published config.
 - A subclass of `AbstractApiSocialController` that overrides `redirect()` must now take a
   `StatelessSocialRedirectInterface` (the leg moved into that action) and pass the guard. A subclass of
-  `StatelessSocialCallback` that overrides the constructor must also pass `ApiSignInAttempts` and the
-  `Request`.
+  `StatelessSocialCallback` that overrides the constructor must also pass `ApiSignInAttempts`, and no
+  longer the `Request` (see the section above).
 
 ### Why
 

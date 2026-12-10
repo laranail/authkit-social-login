@@ -37,6 +37,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `StatelessSocialCallbackInterface::execute()` takes its input as a parameter:
+  `execute($provider, $guard, StatelessSocialCallbackInput $input, ?string $tokenName = null)`. The new
+  `final readonly` `StatelessSocialCallbackInput` carries the `code`, `state` and `binding`, refuses a
+  blank code, keeps the code and binding out of stack traces, and has `fromRequest()` for a validated
+  callback request. `StatelessSocialCallback` no longer takes the framework `Request` in its
+  constructor and reads nothing from it: an action holding a request was callable from HTTP only, and
+  a shared instance under Octane would have read a previous request's code. The driver gets a request
+  of its own carrying only the code and state, on a copy of the driver Socialite caches, so the
+  binding never reaches it and nothing the attempt sets outlives it. A driver with no `setRequest()`
+  is now refused with the binding off too, and other fields a client posts beside the code no longer
+  reach the driver. The HTTP API is unchanged. See `docs/upgrading.md`.
 - A provider that cannot be reached, or that answers the code exchange with a 5xx, now reads as
   unavailable instead of a server error: the API and JSON callbacks answer **503** with
   `status: unavailable`, the browser callbacks send the user back with a retry message, and a

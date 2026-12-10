@@ -15,6 +15,8 @@ use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
+use Simtabi\Laranail\AuthKit\Social\Actions\StatelessSocialCallback;
+use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 
 /*
@@ -206,10 +208,81 @@ it('enforces the binding in the action, not only at the route', function (): voi
     $sent = [];
     bindingProvider('google', $sent);
     $attempt = beginApiSignIn();
-    $this->app->instance('request', Request::create('/', 'POST', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => bin2hex(random_bytes(32))]));
+    $input = new StatelessSocialCallbackInput(code: 'provider-code', state: $attempt['state'], binding: bin2hex(random_bytes(32)));
 
-    expect(app(StatelessSocialCallbackInterface::class)->execute(SocialProvider::GOOGLE, AuthKit::guard()))->toBeNull()
+    expect(app(StatelessSocialCallbackInterface::class)->execute(SocialProvider::GOOGLE, AuthKit::guard(), $input))->toBeNull()
         ->and($sent)->toBeEmpty();
+});
+
+it('reads its input from its parameters, never from the framework request', function (): void {
+    // Before 0.2 the action read `code`, `state` and `binding` from a Request in its constructor. The
+    // framework request here carries the right binding and a different code; the explicit input is
+    // what must decide, both ways round.
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+    $this->app->instance('request', Request::create('/', 'POST', ['code' => 'request-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']]));
+    $callback = app(StatelessSocialCallbackInterface::class);
+
+    $wrong = new StatelessSocialCallbackInput(code: 'input-code', state: $attempt['state'], binding: bin2hex(random_bytes(32)));
+    expect($callback->execute(SocialProvider::GOOGLE, AuthKit::guard(), $wrong))->toBeNull()
+        ->and($sent)->toBeEmpty();
+
+    $this->app->instance('request', Request::create('/', 'POST', ['code' => 'request-code', 'binding' => 'not-it']));
+    $right = new StatelessSocialCallbackInput(code: 'input-code', state: $attempt['state'], binding: $attempt['binding']);
+    expect($callback->execute(SocialProvider::GOOGLE, AuthKit::guard(), $right))->not->toBeNull();
+
+    // The code the provider was asked to redeem is the input's, and the binding never reached it.
+    parse_str((string) $sent[0]['request']->getBody(), $exchange);
+    expect($exchange['code'])->toBe('input-code')
+        ->and($exchange)->not->toHaveKey('binding');
+});
+
+it('reads its input from its parameters with the binding off, too', function (): void {
+    config()->set('laranail.authkit-social-login.api.binding.required', false);
+    $sent = [];
+    bindingProvider('google', $sent);
+    $this->app->instance('request', Request::create('/', 'POST', ['code' => 'request-code']));
+
+    expect(app(StatelessSocialCallbackInterface::class)->execute(SocialProvider::GOOGLE, AuthKit::guard(), new StatelessSocialCallbackInput(code: 'input-code')))->not->toBeNull();
+
+    parse_str((string) $sent[0]['request']->getBody(), $exchange);
+    expect($exchange['code'])->toBe('input-code');
+});
+
+it('takes no framework request in its constructor', function (): void {
+    // An action holding a request is callable from HTTP only, and an instance shared between requests
+    // -- a singleton binding under Octane -- would answer the next request from the previous one.
+    $parameters = (new ReflectionMethod(StatelessSocialCallback::class, '__construct'))->getParameters();
+
+    expect($parameters)->not->toBeEmpty();
+
+    foreach ($parameters as $parameter) {
+        $type = (string) $parameter->getType();
+
+        expect(is_a($type, Symfony\Component\HttpFoundation\Request::class, true))->toBeFalse("\${$parameter->getName()} is a {$type}");
+    }
+});
+
+it('refuses a driver it cannot hand the code to, rather than letting it read its own request', function (): void {
+    config()->set('laranail.authkit-social-login.api.binding.required', false);
+    // A driver with no setRequest() would read the code from the request it was built with: an input
+    // the action never sees.
+    Socialite::extend('google', fn (): Laravel\Socialite\Contracts\Provider => new class implements Laravel\Socialite\Contracts\Provider
+    {
+        public function redirect()
+        {
+            return new Illuminate\Http\RedirectResponse('https://accounts.google.com/o/oauth2/auth');
+        }
+
+        public function user()
+        {
+            throw new LogicException('The exchange must not be reached.');
+        }
+    });
+
+    expect(fn () => app(StatelessSocialCallbackInterface::class)->execute(SocialProvider::GOOGLE, AuthKit::guard(), new StatelessSocialCallbackInput(code: 'provider-code')))
+        ->toThrow(LogicException::class, 'which has no setRequest()');
 });
 
 it('adds PKCE only for the providers listed for it', function (string $provider, bool $pkce): void {
@@ -290,3 +363,24 @@ it('leaves the driver Socialite shares untouched when it starts an API sign-in',
         ->and($shared->getScopes())->toBe($scopesBefore)
         ->and($shared->getScopes())->not->toContain('https://www.googleapis.com/auth/calendar.readonly');
 });
+
+it('leaves the driver Socialite shares untouched when it finishes an API sign-in', function (bool $bound): void {
+    // The callback leg works on a copy, as the redirect leg does. Before 0.2 it set the attempt's
+    // request, session and PKCE on the driver Socialite caches for the whole process, and put the
+    // framework request back afterwards; with the binding off it made that driver stateless for good.
+    config()->set('laranail.authkit-social-login.api.binding.required', $bound);
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+
+    $shared = app(Laravel\Socialite\Contracts\Factory::class)->driver('google');
+    $read = fn (string $property): mixed => (fn () => $this->{$property})->call($shared);
+    $before = ['request' => $read('request'), 'stateless' => $read('stateless'), 'usesPKCE' => $read('usesPKCE')];
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...array_intersect_key($attempt, ['state' => 1, 'binding' => 1])])->assertOk();
+
+    expect(app(Laravel\Socialite\Contracts\Factory::class)->driver('google'))->toBe($shared)
+        ->and($read('request'))->toBe($before['request'])
+        ->and($read('stateless'))->toBe($before['stateless'])->toBeFalse()
+        ->and($read('usesPKCE'))->toBe($before['usesPKCE']);
+})->with(['binding required' => true, 'binding off' => false]);
