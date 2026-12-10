@@ -15,7 +15,16 @@ Needs the AuthKit release that ships `ClaimAccountInterface`; raise `laranail/au
 - **Linking and unlinking send AuthKit's security notice.** An application that sent its own turns
   them off with AuthKit's `laranail.authkit.security_notices.enabled` setting, which also
   turns off AuthKit's others.
-- **Constructors:** `ResolveSocialIdentity` gains `ClaimAccountInterface` and
+- **A provider sign-in stops at the second factor.** An account with one enrolled is no longer
+  signed in, or issued a token, on the provider alone; see *An account with a second factor* in
+  [social login](social-login.md). The browser flow needs authkit-preset's challenge page.
+- **`AbstractSocialCallbackController::__invoke()` gains a `TwoFactorAuthenticationInterface`**
+  parameter. A subclass that overrides `__invoke()` must add it; one that overrides only
+  `handlePassed()`, `passed()` or `failed()` needs nothing.
+- **A caller of `StatelessSocialCallbackInterface::execute()` catches `SecondFactorRequired`.** It
+  is thrown, not returned, so a caller written before this fails rather than receiving a token.
+- **Constructors:** `StatelessSocialCallback` gains `TwoFactorAuthenticationInterface` and AuthKit's
+  `StartTwoFactorChallenge`, as its last parameters. `ResolveSocialIdentity` gains `ClaimAccountInterface` and
   `SecurityNoticesInterface`, and `ConnectSocialAccount` and `SocialAccountService` gain
   `SecurityNoticesInterface`, each as the last parameter. All are resolved from the container, so
   only an application that constructs one itself passes them.

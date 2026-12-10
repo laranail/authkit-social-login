@@ -21,6 +21,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The deprecated `linking.implicit_on_callback` refuses to link to a signed-in account whose
   address is unverified.
 
+### Security -- a provider sign-in stops at the second factor
+
+- A provider sign-in signed an account with a second factor enrolled straight in, in the browser,
+  and issued it a token over the API, so the factor protected only the password. It now stops at the
+  challenge, as a password sign-in does: the browser is handed to authkit-preset's challenge page
+  under `AuthKit::TWO_FACTOR_PENDING` (or refused when there is none), and the API answers `202
+  mfa_required` with the same body as AuthKit's password sign-in, through the new
+  `Exceptions\SecondFactorRequired`.
+
 ### Added -- link and unlink notices
 
 - Linking a provider to an existing account, and unlinking one, sends AuthKit's

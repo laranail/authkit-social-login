@@ -10,7 +10,9 @@ use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Enums\AuthStatus;
 use Simtabi\Laranail\AuthKit\Support\AuthResult;
 use Simtabi\Laranail\AuthKit\Contracts\LoginUserInterface;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
+use Simtabi\Laranail\AuthKit\Contracts\TwoFactorAuthenticationInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
@@ -20,6 +22,7 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         Request $request,
         SocialCallbackActionInterface $socialAction,
         LoginUserInterface $loginAction,
+        TwoFactorAuthenticationInterface $twoFactor,
     ): mixed {
         try {
             $result = $socialAction->execute(
@@ -38,6 +41,13 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
                 AuthStatus::Failed => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
                 default            => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
             };
+        }
+
+        // Before `handlePassed()`, so a subclass overriding that cannot sign in past it. The provider
+        // is a first factor, as a password is; an account with a second factor enrolled is not
+        // signed in until it is answered. Enrolment is the authority, never a config flag.
+        if ($result->status === AuthStatus::Passed && $result->user !== null && $twoFactor->enabled($result->user)) {
+            return $this->secondFactorOwed(request: $request, result: $result);
         }
 
         return match ($result->status) {
@@ -82,6 +92,35 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         }
 
         return redirect()->to(path: route('login'))->withErrors(provider: ['email' => $message]);
+    }
+
+    /**
+     * Hand a sign-in that still owes its second factor to the browser challenge page.
+     *
+     * The page is authkit-preset's: this stores the pending sign-in under the key the preset's own
+     * password login uses, `AuthKit::TWO_FACTOR_PENDING`, and redirects there. Without the preset
+     * there is no browser challenge to send the user to, so the sign-in is refused rather than
+     * completed on the provider alone.
+     */
+    protected function secondFactorOwed(Request $request, AuthResult $result): mixed
+    {
+        try {
+            $challenge = route('two-factor.challenge');
+        } catch (RouteNotFoundException) {
+            return redirect()->to(path: route('login'))
+                ->withErrors(provider: ['email' => __('laranail/authkit-social-login::messages.second_factor_required')]);
+        }
+
+        $user = $result->authenticated();
+
+        $request->session()->put(AuthKit::TWO_FACTOR_PENDING, [
+            'user_id'  => $user->getAuthIdentifier(),
+            'guard'    => $this->guard(),
+            'remember' => false,
+        ]);
+        $request->session()->regenerate();
+
+        return redirect()->to(path: $challenge);
     }
 
     protected function failed(Request $request, AuthResult $result): mixed

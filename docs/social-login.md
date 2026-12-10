@@ -143,6 +143,22 @@ both GET and POST and bypasses CSRF validation for OAuth provider callbacks.
 
 Trust is declared per provider on the `SocialProvider` enum: `assertsEmailVerified()` says whether a provider asserts verification at all, and `hasVerifiedEmail()` reads that provider's own claim out of the raw payload. Both matches are exhaustive, so adding a case forces an explicit decision rather than inheriting one. `hasVerifiedEmail()` also returns `false` immediately when `assertsEmailVerified()` does, so a provider that asserts nothing cannot link on a claim even if its payload carries one — the two answers are made to agree rather than merely expected to. A case that asserts nothing therefore never reaches the claim match, and only a case claiming to verify must declare a claim shape. This is what keeps a provider's email claim from becoming an account-takeover path.
 
+### An account with a second factor
+
+A provider sign-in is a first factor, the way a password is. An account with a second factor
+enrolled is not signed in on the provider alone:
+
+- **In the browser**, the callback stores the pending sign-in under `AuthKit::TWO_FACTOR_PENDING`
+  and redirects to the `two-factor.challenge` route, which authkit-preset registers, exactly as the
+  preset's password login does. Without a challenge page the sign-in is refused with
+  `second_factor_required`, and the user signs in with their password instead.
+- **Over the API**, `StatelessSocialCallbackInterface::execute()` throws `SecondFactorRequired`, and
+  the controller answers `202` with `status: mfa_required` and the same `data` the API password
+  sign-in returns. The client answers it at `POST /api/auth/two-factor/challenge`, which issues the
+  token.
+
+The check runs before `handlePassed()`, so a subclass overriding that cannot sign in past it.
+
 ### Notices
 
 Linking a provider to an existing account -- by connecting it, by a verified-address match, or
