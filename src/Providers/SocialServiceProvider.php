@@ -124,6 +124,9 @@ class SocialServiceProvider extends PackageServiceProvider
 
         $this->publishProviderCredentials();
         $this->registerGitHubProvider();
+        $this->registerGitLabProvider();
+        $this->registerBitbucketProvider();
+        $this->registerMicrosoftProvider();
         $this->registerPayPalProvider();
         $this->registerAppleProvider();
         $this->registerContributedProviders();
@@ -161,6 +164,45 @@ class SocialServiceProvider extends PackageServiceProvider
                 $event->extendSocialite(
                     providerName: 'github',
                     providerClass: Services\GitHubSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerGitLabProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'gitlab',
+                    providerClass: Services\GitLabSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerBitbucketProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'bitbucket',
+                    providerClass: Services\BitbucketSocialProvider::class,
+                );
+            },
+        );
+    }
+
+    private function registerMicrosoftProvider(): void
+    {
+        Event::listen(
+            events: SocialiteWasCalled::class,
+            listener: function (SocialiteWasCalled $event): void {
+                $event->extendSocialite(
+                    providerName: 'microsoft',
+                    providerClass: Services\MicrosoftSocialProvider::class,
                 );
             },
         );

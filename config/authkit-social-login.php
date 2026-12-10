@@ -240,4 +240,51 @@ return [
         'scopes'        => ['email'],
     ],
 
+    /*
+     * GitLab vouches for the address through `confirmed_at`: a changed address is held as
+     * unconfirmed until it is confirmed. `host` points at a self-managed instance; such an instance
+     * vouches only as far as its own email-confirmation setting, so enable GitLab sign-in against
+     * one only if it requires confirmation.
+     */
+    'gitlab' => [
+        'client_id'     => env(key: 'AUTHKIT_GITLAB_CLIENT_ID'),
+        'client_secret' => env(key: 'AUTHKIT_GITLAB_CLIENT_SECRET'),
+        'redirect'      => env(key: 'AUTHKIT_GITLAB_REDIRECT'),
+        'host'          => env(key: 'AUTHKIT_GITLAB_HOST', default: 'https://gitlab.com'),
+        'scopes'        => ['read_user'],
+    ],
+
+    // Bitbucket's /user/emails endpoint identifies the confirmed primary address.
+    'bitbucket' => [
+        'client_id'     => env(key: 'AUTHKIT_BITBUCKET_CLIENT_ID'),
+        'client_secret' => env(key: 'AUTHKIT_BITBUCKET_CLIENT_SECRET'),
+        'redirect'      => env(key: 'AUTHKIT_BITBUCKET_REDIRECT'),
+        'scopes'        => ['email'],
+    ],
+
+    /*
+     * Sign in with Slack (OpenID Connect). The slug is `slack`, but the block is published under
+     * `slack-openid`, the driver whose userinfo carries `email_verified`.
+     */
+    'slack' => [
+        'client_id'     => env(key: 'AUTHKIT_SLACK_CLIENT_ID'),
+        'client_secret' => env(key: 'AUTHKIT_SLACK_CLIENT_SECRET'),
+        'redirect'      => env(key: 'AUTHKIT_SLACK_REDIRECT'),
+        'scopes'        => ['openid', 'email', 'profile'],
+    ],
+
+    /*
+     * Microsoft Entra ID and personal Microsoft accounts. Explicit linking only, like Facebook:
+     * Microsoft's own documentation says its `email` claim is mutable and never to be used for
+     * authorization, so it never matches or provisions an account by address. `tenant` is
+     * `common` (any account), `organizations`, `consumers`, or one directory's ID or domain.
+     */
+    'microsoft' => [
+        'client_id'     => env(key: 'AUTHKIT_MICROSOFT_CLIENT_ID'),
+        'client_secret' => env(key: 'AUTHKIT_MICROSOFT_CLIENT_SECRET'),
+        'redirect'      => env(key: 'AUTHKIT_MICROSOFT_REDIRECT'),
+        'tenant'        => env(key: 'AUTHKIT_MICROSOFT_TENANT', default: 'common'),
+        'scopes'        => ['openid', 'profile', 'email'],
+    ],
+
 ];

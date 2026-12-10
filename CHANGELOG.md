@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added -- GitLab, Bitbucket, Slack and Microsoft
+
+- Four providers, each a `SocialProvider` case with its own verification answer. GitLab is read from
+  REST API v4 (Socialite's driver still asks for v3) and trusts an address whose `confirmed_at` is
+  set; `AUTHKIT_GITLAB_HOST` reaches a self-managed instance. Bitbucket trusts the address
+  `/user/emails` marks primary and confirmed. Slack signs in through `slack-openid` on its
+  `email_verified` claim. Microsoft links explicitly only, like Facebook, because Microsoft documents
+  its `email` claim as mutable and not for authorization; `AUTHKIT_MICROSOFT_TENANT` narrows the
+  directory. Fourteen `AUTHKIT_*` names.
+
 ### Changed -- a provider sign-up asks AuthKit's registration policy
 
 - A first sign-in that would create an account now asks AuthKit's `RegistrationPolicyInterface`

@@ -34,6 +34,18 @@ enum SocialProvider: string implements Enumerator, SocialIdentityProviderInterfa
     #[Label('Facebook')]
     case FACEBOOK = 'facebook';
 
+    #[Label('GitLab')]
+    case GITLAB = 'gitlab';
+
+    #[Label('Bitbucket')]
+    case BITBUCKET = 'bitbucket';
+
+    #[Label('Slack')]
+    case SLACK = 'slack';
+
+    #[Label('Microsoft')]
+    case MICROSOFT = 'microsoft';
+
     /**
      * Whether this provider asserts that it verified the address it returns.
      *
@@ -44,12 +56,18 @@ enum SocialProvider: string implements Enumerator, SocialIdentityProviderInterfa
      *
      * Facebook does not assert email verification. It supports explicit linking to an
      * authenticated account and subsequent sign-in by provider ID, never email matching.
+     *
+     * Microsoft is the same, for a reason Microsoft states itself: the `email` claim "isn't
+     * guaranteed to be correct, and is mutable over time - never use it for authorization"
+     * (learn.microsoft.com, optional-claims-reference). A tenant administrator can set any
+     * address on a user, which is the account-takeover path this method exists to close.
      */
     public function assertsEmailVerified(): bool
     {
         return match ($this) {
-            self::GOOGLE, self::APPLE, self::LINKEDIN, self::PAYPAL, self::X, self::GITHUB => true,
-            self::FACEBOOK                                                                 => false,
+            self::GOOGLE, self::APPLE, self::LINKEDIN, self::PAYPAL, self::X, self::GITHUB,
+            self::GITLAB, self::BITBUCKET, self::SLACK => true,
+            self::FACEBOOK, self::MICROSOFT            => false,
         };
     }
 
@@ -92,12 +110,15 @@ enum SocialProvider: string implements Enumerator, SocialIdentityProviderInterfa
         }
 
         return match ($this) {
-            self::GOOGLE, self::APPLE, self::LINKEDIN, self::PAYPAL, self::GITHUB => filter_var(
+            // GitHub, GitLab and Bitbucket carry no claim of their own: their drivers set
+            // `email_verified` from the provider's confirmation of the address they return.
+            self::GOOGLE, self::APPLE, self::LINKEDIN, self::PAYPAL, self::GITHUB,
+            self::GITLAB, self::BITBUCKET, self::SLACK => filter_var(
                 $rawUser['email_verified'] ?? false,
                 FILTER_VALIDATE_BOOLEAN,
             ),
-            self::FACEBOOK => false,
-            self::X        => is_string($rawUser['confirmed_email'] ?? null)
+            self::FACEBOOK, self::MICROSOFT => false,
+            self::X                         => is_string($rawUser['confirmed_email'] ?? null)
                 && filter_var($rawUser['confirmed_email'], FILTER_VALIDATE_EMAIL) !== false,
         };
     }
@@ -122,13 +143,18 @@ enum SocialProvider: string implements Enumerator, SocialIdentityProviderInterfa
      * then silently refuses to link or provision. `linkedin-openid` projects
      * `sub,email,email_verified,...` and is the one to use.
      *
+     * Slack is the same: `slack` is Socialite's legacy driver, and `slack-openid` is the one whose
+     * userinfo carries `email_verified`.
+     *
      * The match is exhaustive for the same reason as the others: a new case has to answer.
      */
     public function driver(): string
     {
         return match ($this) {
-            self::GOOGLE, self::APPLE, self::X, self::PAYPAL, self::GITHUB, self::FACEBOOK => $this->value,
-            self::LINKEDIN                                                                 => 'linkedin-openid',
+            self::GOOGLE, self::APPLE, self::X, self::PAYPAL, self::GITHUB, self::FACEBOOK,
+            self::GITLAB, self::BITBUCKET, self::MICROSOFT => $this->value,
+            self::LINKEDIN                                 => 'linkedin-openid',
+            self::SLACK                                    => 'slack-openid',
         };
     }
 

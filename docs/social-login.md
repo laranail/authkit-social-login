@@ -18,6 +18,10 @@ also be installed and used on its own.
 | PayPal   | `paypal`    | `https://your-app.test/auth/social/paypal/callback`  | `AUTHKIT_PAYPAL_`          | `email_verified`   |
 | GitHub | `github` | `https://your-app.test/auth/social/github/callback` | `AUTHKIT_GITHUB_` | Verified primary email from `/user/emails` |
 | Facebook | `facebook` | `https://your-app.test/auth/social/facebook/callback` | `AUTHKIT_FACEBOOK_` | None; explicit linking only |
+| GitLab | `gitlab` | `https://your-app.test/auth/social/gitlab/callback` | `AUTHKIT_GITLAB_` | `confirmed_at` on the API v4 user |
+| Bitbucket | `bitbucket` | `https://your-app.test/auth/social/bitbucket/callback` | `AUTHKIT_BITBUCKET_` | Confirmed primary email from `/user/emails` |
+| Slack | `slack` | `https://your-app.test/auth/social/slack/callback` | `AUTHKIT_SLACK_` | `email_verified` |
+| Microsoft | `microsoft` | `https://your-app.test/auth/social/microsoft/callback` | `AUTHKIT_MICROSOFT_` | None; explicit linking only |
 
 Google, Apple, LinkedIn, and PayPal use `email_verified`; X uses `confirmed_email`.
 GitHub uses Socialite's verified primary email selection from `/user/emails` with the
@@ -29,6 +33,25 @@ Facebook supports explicit linking and subsequent login by provider ID. Its retu
 account-level `verified` field are never used to auto-link or provision users. Register or sign in
 through an existing method, confirm your password, then connect Facebook from the social-account
 page. Later Facebook sign-ins work even if Facebook omits the email address.
+
+GitLab is read from REST API v4 (Socialite's own driver still asks for v3) with the `read_user`
+scope, and an address counts as verified when the user's `confirmed_at` is set: GitLab keeps a changed
+address apart, as unconfirmed, until it is confirmed. Set `AUTHKIT_GITLAB_HOST` for a self-managed
+instance. Such an instance vouches for addresses only as far as its own email-confirmation setting, so
+enable GitLab sign-in against one only when it requires confirmation.
+
+Bitbucket uses Socialite's selection from `/user/emails`, which keeps only an address that is both
+`is_primary` and `is_confirmed`, with the `email` scope. Slack signs in through Socialite's
+`slack-openid` driver, whose userinfo carries `email_verified`; the route value stays `slack`, and its
+credentials are published under `services.slack-openid`.
+
+Microsoft (Entra ID and personal accounts) links explicitly, as Facebook does, and never by address.
+Microsoft's own reference says the `email` claim "isn't guaranteed to be correct, and is mutable over
+time" and is never to be used for authorization
+([optional claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/optional-claims-reference)):
+a directory administrator can set any address on a user. The identity is the userinfo `sub`, which
+Microsoft issues per application. `AUTHKIT_MICROSOFT_TENANT` is `common` by default (any account);
+set `organizations`, `consumers`, or one directory's ID or domain to narrow it.
 
 Create an OAuth application in the provider's developer console, add the exact callback URL used by your application, then set its credentials. Google, LinkedIn, and PayPal request OpenID, profile, and email scopes.
 
@@ -50,7 +73,7 @@ AUTHKIT_GOOGLE_CLIENT_SECRET=
 AUTHKIT_GOOGLE_REDIRECT="${APP_URL}/auth/social/google/callback"
 ```
 
-Replace `GOOGLE` with `APPLE`, `X`, `LINKEDIN`, `PAYPAL`, `GITHUB`, or `FACEBOOK` for the other providers. PayPal is sandboxed by default; set `AUTHKIT_PAYPAL_SANDBOX_MODE=false` only when both the callback and credentials are production values. Clear Laravel's configuration cache after changing environment values.
+Replace `GOOGLE` with `APPLE`, `X`, `LINKEDIN`, `PAYPAL`, `GITHUB`, `FACEBOOK`, `GITLAB`, `BITBUCKET`, `SLACK` or `MICROSOFT` for the other providers. PayPal is sandboxed by default; set `AUTHKIT_PAYPAL_SANDBOX_MODE=false` only when both the callback and credentials are production values. Clear Laravel's configuration cache after changing environment values.
 
 ### GitHub and Facebook setup
 
