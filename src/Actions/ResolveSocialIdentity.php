@@ -8,8 +8,11 @@ use Illuminate\Support\Str;
 use Laravel\Socialite\AbstractUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\AuthKit\Enums\SecurityChange;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
+use Simtabi\Laranail\AuthKit\Enums\AccountClaimProof;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
+use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Simtabi\Laranail\AuthKit\Support\UserModelResolver;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
@@ -22,6 +25,8 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         private CreateSocialAccountActionInterface $createSocialAccount,
         private \Illuminate\Contracts\Hashing\Hasher $hasher,
         private \Illuminate\Contracts\Auth\Factory $auth,
+        private \Simtabi\Laranail\AuthKit\Contracts\ClaimAccountInterface $claims,
+        private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
     ) {}
 
     public function execute(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser, string $guard): ?Authenticatable
@@ -70,11 +75,20 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
                 return null;
             }
 
+            // Nor may an account whose address is unproven gain one, implicitly or otherwise: the
+            // registrant need not be the address's owner. AuthKit refuses the deliberate flow for
+            // the same reason.
+            if (EmailVerification::pending($current)) {
+                return null;
+            }
+
             $this->createSocialAccount->execute(
                 authenticatable: $current,
                 provider: $provider,
                 socialUser: $socialUser,
             );
+
+            $this->notices->send($current, SecurityChange::IDENTITY_LINKED);
 
             return $current;
         }
@@ -82,11 +96,21 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         $email = $this->normalizedVerifiedEmail($provider, $socialUser);
 
         if ($email !== null && ($existingUser = $this->findUserByEmail($userModel, $email)) !== null) {
+            // The provider has just proved the address, which the account never did. Whoever
+            // registered it need not be the person signing in now, so the account is claimed first:
+            // the registrant's password, passkeys, second factor, sessions and linked providers all
+            // go, as a password reset would remove them. A verified account is not touched.
+            if ($existingUser instanceof Model) {
+                $this->claims->execute($existingUser, AccountClaimProof::IdentityProvider);
+            }
+
             $this->createSocialAccount->execute(
                 authenticatable: $existingUser,
                 provider: $provider,
                 socialUser: $socialUser,
             );
+
+            $this->notices->send($existingUser, SecurityChange::IDENTITY_LINKED);
 
             return $existingUser;
         }
