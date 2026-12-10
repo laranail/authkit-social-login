@@ -417,3 +417,62 @@ it('leaves the driver Socialite shares untouched when it finishes an API sign-in
         ->and($read('stateless'))->toBe($before['stateless'])->toBeFalse()
         ->and($read('usesPKCE'))->toBe($before['usesPKCE']);
 })->with(['binding required' => true, 'binding off' => false]);
+
+it('leaves no attempt session or code on a driver whose copies share their provider', function (bool $bound): void {
+    // Each leg clones the driver Socialite caches, and a clone is shallow. A driver that keeps its
+    // request in an object the clone shares -- here a decorator around the real Google provider --
+    // would otherwise keep the last attempt's session (state, PKCE verifier) and code on that shared
+    // provider, for the next request in the same worker. Each leg detaches it in a finally.
+    config()->set('laranail.authkit-social-login.api.binding.required', $bound);
+    $sent = [];
+    bindingProvider('google', $sent);
+    $inner = Socialite::driver('google');
+    Socialite::forgetDrivers();
+    Socialite::extend('google', fn (): object => new class($inner)
+    {
+        public function __construct(public object $provider) {}
+
+        /** @param array<mixed> $arguments */
+        public function __call(string $method, array $arguments): mixed
+        {
+            $result = $this->provider->{$method}(...$arguments);
+
+            return $result === $this->provider ? $this : $result;
+        }
+
+        public function setRequest(Request $request): static
+        {
+            $this->provider->setRequest($request);
+
+            return $this;
+        }
+
+        public function stateless(): static
+        {
+            $this->provider->stateless();
+
+            return $this;
+        }
+
+        public function redirect(): mixed
+        {
+            return $this->provider->redirect();
+        }
+
+        public function user(): mixed
+        {
+            return $this->provider->user();
+        }
+    });
+    $request = fn (): Request => (fn () => $this->request)->call($inner);
+
+    $attempt = beginApiSignIn();
+
+    expect($request()->hasSession())->toBeFalse();
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...array_intersect_key($attempt, ['state' => 1, 'binding' => 1])])->assertOk();
+
+    expect($sent)->toHaveCount(2)
+        ->and($request()->hasSession())->toBeFalse()
+        ->and($request()->all())->toBe([]);
+})->with(['binding required' => true, 'binding off' => false]);
