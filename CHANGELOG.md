@@ -36,7 +36,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `AccountSecurityChanged` notice (`IDENTITY_LINKED`, `IDENTITY_UNLINKED`). A provider that creates
   the account sends nothing.
 
-Needs the AuthKit release that ships `ClaimAccountInterface`; see [upgrading](docs/upgrading.md).
+### Changed
+
+- Requires `laranail/authkit` `^0.2.2`, the release that ships the claim, its event and
+  `StartTwoFactorChallenge`. See [upgrading](docs/upgrading.md).
 
 ### Fixed -- an API sign-in leaves nothing of the attempt on the driver
 

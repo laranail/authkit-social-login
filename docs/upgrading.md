@@ -2,7 +2,8 @@
 
 ## Next release: unverified accounts are claimed, and notices are sent
 
-Needs the AuthKit release that ships `ClaimAccountInterface`; raise `laranail/authkit` to it.
+Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,
+`AccountClaimed` and `StartTwoFactorChallenge`.
 
 - **A provider sign-in matched by address to an unverified account now claims it.** If the user
   model implements `MustVerifyEmail` and the account's address is unverified, its password,
