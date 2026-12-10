@@ -10,7 +10,7 @@ passwords, bearer/provider tokens, authorization codes, recovery values or clien
 | Event | Public payload | Dispatch point |
 | --- | --- | --- |
 | `IdentityLinked` | `userType: string`, `userId: string`, `provider: string`, `socialId: string` | After a new social row is persisted, for explicit connect, verified-email matching or provisioning. Existing links do not emit it again. |
-| `IdentityUnlinked` | `userType: string`, `userId: string`, `provider: string` | After an actual social row is deleted. Refused or repeated removal emits nothing. |
+| `IdentityUnlinked` | `userType: string`, `userId: string`, `provider: string` | After an actual social row is deleted. Refused or repeated removal emits nothing, and nor does a claim removing every link (see [connected accounts](connected-accounts.md)). |
 | `SocialAuthenticationFailed` | `provider: string`, `guard: string`, `surface: string` | A recognized provider callback is rejected. No provider error, email, code or token is included. |
 | `SocialAuthenticationSucceeded` | `userType: string`, `userId: string`, `provider: string`, `guard: string`, `surface: string` | After provider identity acceptance on web, or successful token issuance on API. `surface` is `web` or `api`. |
 

@@ -7,6 +7,14 @@ details and disconnect controls. When used with `authkit-preset`, the routes inh
 guard, prefix, and middleware, and the preset dashboard links to the page when this package is
 installed.
 
+## An account claimed by its address's owner
+
+When AuthKit claims an unverified account -- at a password reset, an emailed sign-in code, or a
+provider sign-in that proves the address -- every provider linked to it is removed, because until
+then any of them may have been the registrant's rather than the owner's. The listener is
+`Listeners\RemoveLinkedIdentities`, on AuthKit's `AccountClaimed`. It runs inside the claim's
+transaction and dispatches no `IdentityUnlinked`, since nobody chose to unlink anything.
+
 ## The last sign-in method
 
 The last remaining social link cannot be removed by default. Socially provisioned accounts receive

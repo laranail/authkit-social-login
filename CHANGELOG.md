@@ -7,6 +7,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security -- a provider sign-in claims an unverified account
+
+- Someone could register in another person's address, never verify it, link their own GitHub
+  account, and keep it: when the address's owner later signed in with Google, the provider was
+  linked to that account and the registrant's password and links survived. A sign-in matched by a
+  provider-verified address to an unverified account now claims it through AuthKit's
+  `ClaimAccountInterface`, which removes everything the registrant could have added, before the new
+  link is made. Applies when the user model implements `MustVerifyEmail`.
+- New listener `Listeners\RemoveLinkedIdentities` removes every linked provider when AuthKit
+  dispatches `AccountClaimed`, so a password reset or an emailed sign-in code that claims an account
+  removes them too.
+- The deprecated `linking.implicit_on_callback` refuses to link to a signed-in account whose
+  address is unverified.
+
+### Added -- link and unlink notices
+
+- Linking a provider to an existing account, and unlinking one, sends AuthKit's
+  `AccountSecurityChanged` notice (`IDENTITY_LINKED`, `IDENTITY_UNLINKED`). A provider that creates
+  the account sends nothing.
+
+Needs the AuthKit release that ships `ClaimAccountInterface`; see [upgrading](docs/upgrading.md).
+
 ### Fixed -- an API sign-in leaves nothing of the attempt on the driver
 
 - Both API legs now end with `ApiSignInAttempts::detach()`, in a `finally`, which points the driver

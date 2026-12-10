@@ -1,5 +1,25 @@
 # Upgrading
 
+## Next release: unverified accounts are claimed, and notices are sent
+
+Needs the AuthKit release that ships `ClaimAccountInterface`; raise `laranail/authkit` to it.
+
+- **A provider sign-in matched by address to an unverified account now claims it.** If the user
+  model implements `MustVerifyEmail` and the account's address is unverified, its password,
+  passkeys, second factor, sessions, tokens and other linked providers are removed before the new
+  link is made, and the address is marked verified. A verified account, and a model without the
+  contract, behave as before.
+- **A claim from anywhere removes the account's linked providers**: AuthKit's password reset and
+  emailed sign-in code included. `IdentityUnlinked` is not dispatched for them.
+- **The deprecated implicit link refuses an unverified signed-in account.**
+- **Linking and unlinking send AuthKit's security notice.** An application that sent its own turns
+  them off with AuthKit's `laranail.authkit.security_notices.enabled` setting, which also
+  turns off AuthKit's others.
+- **Constructors:** `ResolveSocialIdentity` gains `ClaimAccountInterface` and
+  `SecurityNoticesInterface`, and `ConnectSocialAccount` and `SocialAccountService` gain
+  `SecurityNoticesInterface`, each as the last parameter. All are resolved from the container, so
+  only an application that constructs one itself passes them.
+
 ## 0.1.x to 0.2.0: `StatelessSocialCallbackInterface::execute()` takes its input
 
 **Breaking, for PHP code that calls, implements or extends the session-less callback action.** API
