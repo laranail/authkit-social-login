@@ -43,6 +43,9 @@
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0"
     },
+    "conflict": {
+        "lcobucci/jwt": "<4.2"
+    },
     "autoload": {
         "psr-4": {
             "Simtabi\\Laranail\\AuthKit\\Social\\": "src/",

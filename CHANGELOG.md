@@ -31,6 +31,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   against 5.10.0 with the end-to-end Apple test. v0.1.1 allows 5.10, and a `--prefer-lowest`
   install of it resolves there; 0.2.0 refuses it. Run `composer update socialiteproviders/apple`
   if your lock holds a 5.x.
+- **`lcobucci/jwt` older than 4.2 is refused** (a `conflict` entry). apple 6.1.0 uses
+  `HasClaimWithValue`, which first ships in lcobucci/jwt 4.2.0, yet declares `^4.1.5 || ^5.0`; with
+  4.1.x installed every Apple callback failed with a 500 (it failed closed: no one was signed in). The
+  `^5.10 || ^6.0` that 0.1.1 allows can reach that pairing too.
 - **Breaking for API clients:** session-less social sign-in is bound to the client that started it.
   The API called Socialite's `stateless()` and put nothing in place of the `state` check it drops,
   so the callback exchanged any code it was handed: login CSRF and the replay of a leaked code were

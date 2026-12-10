@@ -26,7 +26,9 @@ the redirect, then Apple's `form_post` callback with an RS256 identity token. It
 pair when it runs and publishes it as a JWK. The token endpoint is answered by a Guzzle mock handler
 passed in `services.apple.guzzle`, and the keys endpoint by the `socialite:Apple-JWKSet` cache entry the
 driver reads before it would fetch. It needs `socialiteproviders/apple` 6.1 or later, the package's
-floor: 5.x checked neither a token's audience nor its nonce.
+floor: 5.x checked neither a token's audience nor its nonce. The package also refuses
+`lcobucci/jwt` before 4.2: apple 6.1 reads `HasClaimWithValue`, which 4.2 introduced, although its own
+constraint still admits 4.1.5, so a lowest install would answer every Apple callback with a 500.
 
 ## Package guard coverage
 
