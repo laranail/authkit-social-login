@@ -7,7 +7,6 @@ use Illuminate\Support\Str;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
 use Workbench\App\Models\User;
-use Composer\InstalledVersions;
 use GuzzleHttp\Handler\MockHandler;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
@@ -30,17 +29,6 @@ use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 
 const APPLE_CLIENT_ID = 'com.example.web';
 const APPLE_KEYS_CACHE = 'socialite:Apple-JWKSet';
-
-/**
- * Whether the installed Apple driver is 6.x. The package allows `^5.10 || ^6.0`, and 5.x checks
- * neither an identity token's audience nor its nonce, and exchanges the code before it checks the
- * state. Each case that depends on that says so, rather than passing on one version and lying on
- * the other.
- */
-function appleDriverIsSix(): bool
-{
-    return version_compare((string) InstalledVersions::getVersion('socialiteproviders/apple'), '6.0.0.0', '>=');
-}
 
 function appleBase64Url(string $bytes): string
 {
@@ -243,13 +231,7 @@ it('refuses an identity token it cannot trust, without signing anyone in', funct
     fakeApple([], $sent, [appleJwk($key, 'apple-key-1')]);
     $attempt = beginAppleSignIn();
 
-    [$skip, $token] = $forge($key, $attempt['nonce']);
-
-    if ($skip !== null) {
-        $this->markTestSkipped($skip);
-    }
-
-    fakeApple([appleTokenResponse($token)], $sent, [appleJwk($key, 'apple-key-1')]);
+    fakeApple([appleTokenResponse($forge($key, $attempt['nonce']))], $sent, [appleJwk($key, 'apple-key-1')]);
 
     postAppleCallback($attempt['state'])
         ->assertRedirect(route('login'))
@@ -263,24 +245,15 @@ it('refuses an identity token it cannot trust, without signing anyone in', funct
         // Refused on the token, not on the keys: the published set was read and is untouched.
         ->and(Cache::get(APPLE_KEYS_CACHE))->toBe(['keys' => [appleJwk($key, 'apple-key-1')]]);
 })->with([
-    'signed by another key under the published kid' => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [null, appleIdentityToken(appleKeyPair(), 'apple-key-1', appleClaims($nonce))],
-    'signed by a key Apple never published'         => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [null, appleIdentityToken(appleKeyPair(), 'apple-key-2', appleClaims($nonce))],
-    'issued for another client'                     => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [
-        appleDriverIsSix() ? null : 'socialiteproviders/apple 5.x does not check an identity token\'s audience.',
-        appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['aud' => 'com.attacker.web'])),
-    ],
-    'expired'                            => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [null, appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['iat' => time() - 1200, 'exp' => time() - 600]))],
-    'issued by someone other than Apple' => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [null, appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['iss' => 'https://attacker.example']))],
-    'carrying another sign-in\'s nonce'  => fn (OpenSSLAsymmetricKey $key, string $nonce): array => [
-        // 5.x reads the nonce only to copy a matching state into the session, then checks the state
-        // the browser posted; a token minted for another sign-in passes. Shaped as either version
-        // writes a nonce (5.x: `<uuid>.<state>`), so neither refuses it for being malformed.
-        appleDriverIsSix() ? null : 'socialiteproviders/apple 5.x does not bind the identity token to the sign-in that asked for it.',
-        appleIdentityToken($key, 'apple-key-1', appleClaims(Str::uuid() . '.' . bin2hex(random_bytes(20)))),
-    ],
+    'signed by another key under the published kid' => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken(appleKeyPair(), 'apple-key-1', appleClaims($nonce)),
+    'signed by a key Apple never published'         => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken(appleKeyPair(), 'apple-key-2', appleClaims($nonce)),
+    'issued for another client'                     => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['aud' => 'com.attacker.web'])),
+    'expired'                                       => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['iat' => time() - 1200, 'exp' => time() - 600])),
+    'issued by someone other than Apple'            => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken($key, 'apple-key-1', appleClaims($nonce, ['iss' => 'https://attacker.example'])),
+    'carrying another sign-in\'s nonce'             => fn (OpenSSLAsymmetricKey $key, string $nonce): string => appleIdentityToken($key, 'apple-key-1', appleClaims(Str::random(40))),
 ]);
 
-it('refuses a callback whose state is not the one it handed out', function (): void {
+it('refuses a callback whose state is not the one it handed out, before asking Apple for anything', function (): void {
     $key = appleKeyPair();
     $sent = [];
     fakeApple([], $sent, [appleJwk($key, 'apple-key-1')]);
@@ -292,8 +265,8 @@ it('refuses a callback whose state is not the one it handed out', function (): v
         ->assertSessionHasErrors('email');
 
     $this->assertGuest();
-    // 6.x refuses before the code is exchanged; 5.x exchanges it first, then refuses.
-    expect($sent)->toHaveCount(appleDriverIsSix() ? 0 : 1)
+    // Refused before the code is exchanged, so a stolen code is never redeemed on a forged state.
+    expect($sent)->toBeEmpty()
         ->and(User::query()->count())->toBe(0)
         ->and(Social::query()->count())->toBe(0);
 });

@@ -25,8 +25,8 @@ callbacks and session/cookie handling with a provider test app on your deployed 
 the redirect, then Apple's `form_post` callback with an RS256 identity token. It generates the RSA key
 pair when it runs and publishes it as a JWK. The token endpoint is answered by a Guzzle mock handler
 passed in `services.apple.guzzle`, and the keys endpoint by the `socialite:Apple-JWKSet` cache entry the
-driver reads before it would fetch. Two refusals, a token for another client and one carrying another
-sign-in's nonce, are skipped on `socialiteproviders/apple` 5.x, which checks neither.
+driver reads before it would fetch. It needs `socialiteproviders/apple` 6.1 or later, the package's
+floor: 5.x checked neither a token's audience nor its nonce.
 
 ## Package guard coverage
 
