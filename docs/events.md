@@ -18,6 +18,12 @@ passwords, bearer/provider tokens, authorization codes, recovery values or clien
 models share one contract. Nullable fields are marked `?`. These are public payloads; listeners
 should use the named properties rather than infer a meaning from dispatch order.
 
+A provider sign-up that creates an account also dispatches two events this package does not own,
+once, after the account and its link exist: Laravel's `Illuminate\Auth\Events\Registered`, with
+the user, and AuthKit's `UserRegistered`, with its type and id. They are the events the password
+form dispatches, so a welcome, onboarding or audit listener hears both ways in. Signing in with an
+account that already exists dispatches neither.
+
 ## Register a listener
 
 In the host application's service provider `boot()` method:

@@ -74,6 +74,7 @@ class SocialServiceProvider extends PackageServiceProvider
         $this->app->bind(abstract: Contracts\CreateSocialAccountActionInterface::class, concrete: Actions\CreateSocialAccountAction::class);
         $this->app->bind(abstract: Contracts\ConnectSocialAccountInterface::class, concrete: Actions\ConnectSocialAccount::class);
         $this->app->bind(abstract: Contracts\ResolveSocialIdentityInterface::class, concrete: Actions\ResolveSocialIdentity::class);
+        $this->app->bind(abstract: Contracts\ProvisionSocialUserInterface::class, concrete: Actions\ProvisionSocialUser::class);
     }
 
     public function packageBooted(): void

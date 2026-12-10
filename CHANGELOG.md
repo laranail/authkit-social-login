@@ -14,18 +14,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   used to leave this way in open; it now closes it too, unless `registration.providers` is set to
   `true`. A refused sign-up writes nothing and fails like any other callback. Existing accounts
   still sign in.
-- `ResolveSocialIdentity` takes `RegistrationPolicyInterface` as its last constructor parameter.
+- `ResolveSocialIdentity` takes `RegistrationPolicyInterface`, `ProvisionSocialUserInterface` and
+  the event `Dispatcher`, appended to its constructor.
+- A disabled account (AuthKit's `AccountStatusInterface`) is refused here too, by AuthKit's
+  `LoginUserInterface` and `IssueTokenForUserInterface`, which every callback ends at.
 - The last provider can be unlinked exactly when the account's holder chose a password, read from
   AuthKit's per-account `password_set_at` once its password-change migrations are published.
   `SocialAccountService` takes `ChosenPasswordsInterface` as its last constructor parameter.
 
+### Added
+
+- `ProvisionSocialUserInterface` creates the account a first provider sign-in registers. The
+  default, `ProvisionSocialUser`, does what the resolver did before; an application binds its own
+  to fill more columns.
+- A provider sign-up that creates an account dispatches Laravel's `Registered` and AuthKit's
+  `UserRegistered`, as the password form does, so welcome and onboarding listeners no longer skip
+  it. Signing in with an existing account dispatches neither.
+
 ### Deprecated
 
+- The `Hasher $hasher` parameter of `ResolveSocialIdentity`: unused since provisioning moved to
+  `ProvisionSocialUser`, kept so positional construction still works, and removed in 1.0.
 - `unlink.trust_password_column` (`AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD`): read only while
   `password_set_at` is absent, and removed in 1.0. It trusted any non-empty password, including the
   random one provisioning wrote.
-- A disabled account (AuthKit's `AccountStatusInterface`) is refused here too, by AuthKit's
-  `LoginUserInterface` and `IssueTokenForUserInterface`, which every callback ends at.
 
 ## [0.2.1] - 2026-12-10
 

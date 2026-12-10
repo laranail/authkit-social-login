@@ -12,6 +12,12 @@ Needs the AuthKit release that ships `RegistrationPolicyInterface` and `AccountS
 - A disabled account is refused at the end of every callback, by AuthKit. Nothing to change here.
 - `SocialAccountService` takes `ChosenPasswordsInterface $chosenPasswords` as its last constructor
   parameter.
+- `ResolveSocialIdentity` takes `ProvisionSocialUserInterface $provisioner` and the event
+  `Dispatcher $events` after `RegistrationPolicyInterface $registration`. Its `Hasher $hasher`
+  parameter stays in place, unused and deprecated, so positional construction still works.
+- **A provider sign-up now dispatches `Registered` and `UserRegistered`.** A listener that sends a
+  welcome email on `Registered` now sends it for provider sign-ups too. One that assumed a password
+  was chosen should check `ChosenPasswordsInterface::chosen()`.
 - **`unlink.trust_password_column` is deprecated.** Publish AuthKit's password-change migrations
   instead; once `password_set_at` exists the switch is ignored and each account answers for itself.
 
