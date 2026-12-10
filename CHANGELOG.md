@@ -76,6 +76,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   may shrink but never grow, and a guard refusing any baseline entry that means the code cannot work.
 - A documentation guard: exact page count, index footers, README links, one H1 per page, and a
   two-way check between the environment names the config reads and the ones the docs name.
+- An end-to-end Sign in with Apple test: the redirect, then the `form_post` callback carrying an RS256
+  identity token signed by a key pair made at run time and published as a JWK. It signs a new person
+  in, links an existing account by verified address, and refuses a token signed by another key or an
+  unpublished one, an expired one, one from another issuer, one for another client, one carrying
+  another sign-in's nonce, and a callback with the wrong state. The refusals for another client and
+  another sign-in's nonce hold on `socialiteproviders/apple` 6.x only: 5.10, still allowed by
+  `^5.10 || ^6.0`, accepts both, and the test skips those two cases there, saying why.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 

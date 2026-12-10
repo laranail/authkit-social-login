@@ -21,6 +21,13 @@ verified-email boundaries, linked identities, explicit linking, rejection, confi
 installer behavior. They do not contact live providers. Verify credentials, provider approval,
 callbacks and session/cookie handling with a provider test app on your deployed origin.
 
+`tests/Feature/AppleFormPostCallbackTest.php` drives Sign in with Apple through the browser routes:
+the redirect, then Apple's `form_post` callback with an RS256 identity token. It generates the RSA key
+pair when it runs and publishes it as a JWK. The token endpoint is answered by a Guzzle mock handler
+passed in `services.apple.guzzle`, and the keys endpoint by the `socialite:Apple-JWKSet` cache entry the
+driver reads before it would fetch. Two refusals, a token for another client and one carrying another
+sign-in's nonce, are skipped on `socialiteproviders/apple` 5.x, which checks neither.
+
 ## Package guard coverage
 
 The normal sequential command collects `tests/Architecture` as well as feature tests:

@@ -38,9 +38,9 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableExceptio
  *    minted for a *different* application by the same provider. Anyone able to obtain one for their
  *    own app can present it here and be signed in as that provider's user. This is the standard
  *    token-substitution attack on native social login.
- *  - Even Apple's identity token, which is a real JWT, is not audience-checked: the community
- *    provider constrains issuer, signature and expiry (`IssuedBy`, `SignedWith`, `LooseValidAt`)
- *    and never adds `PermittedFor`.
+ *  - Even Apple's identity token, which is a real JWT, cannot be relied on for this: the community
+ *    provider's 5.x constrains issuer, signature and expiry (`IssuedBy`, `SignedWith`, `LooseValidAt`)
+ *    and never adds `PermittedFor`. 6.x adds the audience and the nonce, but `^5.10` is still allowed.
  *
  * The authorization-code flow has no such hole. **We** perform the exchange, with our own client id
  * and secret, against the provider's token endpoint. A code issued to a different application fails
