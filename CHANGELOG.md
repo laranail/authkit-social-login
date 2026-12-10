@@ -24,6 +24,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **`socialiteproviders/apple` is required at `^6.1`** (was `^5.10 || ^6.0`). 5.x never checked an
+  identity token's audience, so a token Apple issued to another application was accepted; it read
+  the nonce only to copy a matching state into the session, so a token minted for another sign-in
+  was accepted too; and it exchanged the code before checking the state. All three were confirmed
+  against 5.10.0 with the end-to-end Apple test. v0.1.1 allows 5.10, and a `--prefer-lowest`
+  install of it resolves there; 0.2.0 refuses it. Run `composer update socialiteproviders/apple`
+  if your lock holds a 5.x.
 - **Breaking for API clients:** session-less social sign-in is bound to the client that started it.
   The API called Socialite's `stateless()` and put nothing in place of the `state` check it drops,
   so the callback exchanged any code it was handed: login CSRF and the replay of a leaked code were
@@ -81,9 +88,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   identity token signed by a key pair made at run time and published as a JWK. It signs a new person
   in, links an existing account by verified address, and refuses a token signed by another key or an
   unpublished one, an expired one, one from another issuer, one for another client, one carrying
-  another sign-in's nonce, and a callback with the wrong state. The refusals for another client and
-  another sign-in's nonce hold on `socialiteproviders/apple` 6.x only: 5.10, still allowed by
-  `^5.10 || ^6.0`, accepts both, and the test skips those two cases there, saying why.
+  another sign-in's nonce, and a callback with the wrong state before the code is exchanged.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 

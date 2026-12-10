@@ -303,9 +303,8 @@ The obvious shape is "the app signs in with the provider's SDK and posts the acc
 - A token is therefore accepted purely because the provider says it is valid — including one minted
   for a **different application** by the same provider. Anyone who can obtain a token for their own
   app can present it and be signed in as that provider's user.
-- Even Apple's identity token, a real JWT, cannot be relied on for this. `socialiteproviders/apple`
-  5.x checks its issuer, signature and expiry and never its audience; 6.x adds the audience and the
-  sign-in's nonce, but this package still allows `^5.10 || ^6.0`.
+- Apple's identity token is the exception: a real JWT, whose audience `socialiteproviders/apple` 6.1,
+  this package's floor, checks. Every other provider's token would be trusted on the provider's word.
 
 The authorization-code flow has no such hole. This package performs the exchange with its own client
 id and secret, and a code issued to another application fails it. That proves a code was issued to
