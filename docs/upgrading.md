@@ -52,10 +52,11 @@ nothing from the framework request.
 - **A Socialite driver with no `setRequest()`.** The action hands the driver a request carrying the
   input's code and state, so such a driver is now refused with a `LogicException` with the binding
   off as well as on. Every driver extending Socialite's `AbstractProvider` has the method.
-- **Fields beside the code.** The driver now sees the `code` and `state` and nothing else the client
-  posted. A client that sent extra fields to the API callback, such as Apple's `user` object, no
-  longer has them reach the driver; the API body was only ever documented as `code`, `state` and
-  `binding`.
+- **Fields beside the code.** The driver still sees what else the client posts beside the code, such
+  as Apple's `user` object, but now through the input's `providerFields` rather than the live
+  request. `fromRequest()` fills it; when you construct the input yourself, pass them:
+  `new StatelessSocialCallbackInput(code: $code, state: $state, binding: $binding, providerFields: ['user' => $user])`.
+  It refuses a `code`, `state` or `binding` among them, so the binding cannot reach the driver.
 
 ### Why
 

@@ -67,10 +67,10 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableExceptio
  * it could only be driven by an HTTP request, and an instance shared across requests -- under Octane,
  * say -- would have read a stale one. It now takes them as a StatelessSocialCallbackInput and reads
  * nothing from the framework request. The provider's driver still reads its code and state from a
- * request of its own, so it is given one carrying exactly those two values: never the binding, and
- * nothing else the client sent. Like StatelessSocialRedirect, it works on a copy of the driver
- * Socialite caches for the process, so that request, the attempt's session, PKCE and `stateless()`
- * all stay with this attempt.
+ * request of its own, so it is given one carrying those two values and the input's provider fields,
+ * such as Apple's `user` object; never the binding. Like StatelessSocialRedirect, it works on a copy
+ * of the driver Socialite caches for the process, so that request, the attempt's session, PKCE and
+ * `stateless()` all stay with this attempt.
  */
 class StatelessSocialCallback implements StatelessSocialCallbackInterface
 {
@@ -163,10 +163,13 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         return $result;
     }
 
-    /** What the driver reads: the code and, when there is one, the state. Never the binding. */
+    /**
+     * What the driver reads: the provider's own fields, the code and, when there is one, the state.
+     * Never the binding, which StatelessSocialCallbackInput refuses among the provider fields.
+     */
     private function driverRequest(StatelessSocialCallbackInput $input): Request
     {
-        $parameters = ['code' => $input->code];
+        $parameters = [...$input->providerFields, 'code' => $input->code];
 
         if ($input->state !== null) {
             $parameters['state'] = $input->state;

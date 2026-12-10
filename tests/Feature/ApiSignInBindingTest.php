@@ -250,6 +250,39 @@ it('reads its input from its parameters with the binding off, too', function ():
     expect($exchange['code'])->toBe('input-code');
 });
 
+it('hands the driver the provider\'s own fields beside the code and state, and never the binding', function (bool $bound): void {
+    // Before 0.2 the driver read the live request, so whatever the provider sent back beside the code
+    // reached it -- Apple's first-sign-in `user` name is the one that matters. It still does; the
+    // binding, which proves the client started the attempt, is the one field it must never see.
+    config()->set('laranail.authkit-social-login.api.binding.required', $bound);
+    $seen = new ArrayObject;
+    Socialite::extend('google', fn (): Laravel\Socialite\Two\GoogleProvider => new class(request(), 'client-id', TestCredentials::secret('client'), 'https://app.test/auth/social/google/callback', $seen) extends Laravel\Socialite\Two\GoogleProvider
+    {
+        public function __construct(Request $request, string $clientId, string $clientSecret, string $redirectUrl, private ArrayObject $seen)
+        {
+            parent::__construct($request, $clientId, $clientSecret, $redirectUrl);
+        }
+
+        public function user()
+        {
+            $this->seen->exchangeArray($this->request->all());
+
+            throw new Laravel\Socialite\Two\InvalidStateException;
+        }
+    });
+    $attempt = $bound ? apiSignInAttempt('google') : [];
+    $user = json_encode(['name' => ['firstName' => 'Ada', 'lastName' => 'Lovelace']], JSON_THROW_ON_ERROR);
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...$attempt, 'user' => $user])->assertStatus(422);
+
+    $expected = ['user' => $user, 'code' => 'provider-code', ...array_intersect_key($attempt, ['state' => true])];
+    $received = $seen->getArrayCopy();
+    ksort($expected);
+    ksort($received);
+
+    expect($received)->toBe($expected)->not->toHaveKey('binding');
+})->with(['binding required' => true, 'binding off' => false]);
+
 it('takes no framework request in its constructor', function (): void {
     // An action holding a request is callable from HTTP only, and an instance shared between requests
     // -- a singleton binding under Octane -- would answer the next request from the previous one.

@@ -19,7 +19,7 @@ use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 /*
  * Sign in with Apple, end to end through the browser routes: the redirect, then the form_post
  * callback Apple sends from its own servers, carrying a real RS256 identity token that the Apple
- * driver verifies against a published key set.
+ * driver verifies against a published key set. The last test takes the session-less API instead.
  *
  * Nothing here is mocked inside the driver. The two remote calls are answered at their own seams:
  * the token endpoint through the Guzzle handler Socialite reads from `services.apple.guzzle`, and
@@ -296,4 +296,35 @@ it('refuses a callback whose state is not the one it handed out', function (): v
     expect($sent)->toHaveCount(appleDriverIsSix() ? 0 : 1)
         ->and(User::query()->count())->toBe(0)
         ->and(Social::query()->count())->toBe(0);
+});
+
+it('keeps the name Apple posts with a first sign-in through the session-less API', function (): void {
+    // The API takes the code, state and binding as its own input, and hands the driver everything
+    // else the client relays. Apple sends the person's name only as this `user` object, only on the
+    // first sign-in, and never in the identity token; dropped here, it is gone for good.
+    $key = appleKeyPair();
+    $sent = [];
+    fakeApple([], $sent, [appleJwk($key, 'apple-key-1')]);
+    $attempt = $this->getJson('/api/auth/social/apple/redirect')->assertOk()->json('data');
+    parse_str((string) parse_url($attempt['url'], PHP_URL_QUERY), $query);
+
+    app(SocialiteFactory::class)->forgetDrivers();
+    fakeApple([appleTokenResponse(appleIdentityToken($key, 'apple-key-1', appleClaims($query['nonce'])))], $sent, [appleJwk($key, 'apple-key-1')]);
+
+    $this->postJson('/api/auth/social/apple/callback', [
+        'code'    => 'apple-authorization-code',
+        'state'   => $attempt['state'],
+        'binding' => $attempt['binding'],
+        'user'    => json_encode(['name' => ['firstName' => 'Ada', 'lastName' => 'Lovelace'], 'email' => 'ada@example.com'], JSON_THROW_ON_ERROR),
+    ])->assertOk()->assertJsonPath('status', 'ok');
+
+    $user = User::query()->sole();
+    parse_str((string) $sent[0]['request']->getBody(), $exchange);
+
+    expect($user->name)->toBe('Ada Lovelace')
+        ->and($user->email)->toBe('ada@example.com')
+        ->and(Social::query()->sole()->provider_id)->toBe('001234.0a1b2c3d4e5f.1234')
+        ->and($sent)->toHaveCount(1)
+        ->and($exchange['code'])->toBe('apple-authorization-code')
+        ->and($exchange)->not->toHaveKey('binding');
 });

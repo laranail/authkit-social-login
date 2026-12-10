@@ -216,6 +216,11 @@ Cache-Control: no-store, private
 {"status": "ok", "data": {"token": "..."}}
 ```
 
+Post anything else the provider sent back with the code too, under the name it used. Apple sends the
+person's name as a `user` object on the first sign-in only, and nowhere else, so a client that drops
+it loses the name for good. The callback passes those fields on to the provider's driver; it never
+passes the `binding`.
+
 ### The `state` and `binding`
 
 A browser is protected from login CSRF by Socialite's `state`, kept in its cookie session. An API
@@ -282,9 +287,11 @@ $token = app(StatelessSocialCallbackInterface::class)->execute(
 ```
 
 It returns a `TokenResult`, or `null` for any refusal. It reads nothing from the framework request:
-the provider's driver is given a request of its own holding only the input's `code` and `state`, so
-the binding never reaches it. `StatelessSocialCallbackInput::fromRequest()` builds the input from a
-validated callback request, which is what the shipped controller does.
+the provider's driver is given a request of its own holding the input's `code`, `state` and
+`providerFields` -- what else the provider sent back, such as Apple's `user` -- so the binding never
+reaches it. `providerFields` cannot hold a `code`, `state` or `binding`; the input refuses one.
+`StatelessSocialCallbackInput::fromRequest()` builds the input from a validated callback request,
+which is what the shipped controller does, and takes every other named field as a provider field.
 
 ### Why this takes a code, not an access token
 
