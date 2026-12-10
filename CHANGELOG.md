@@ -19,8 +19,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   attribute its `$hidden` did not list went to the client -- Fortify's two-factor secret and
   recovery codes among them, as ciphertext. It now goes through AuthKit's user presenter, which
   removes the stored credentials whatever the model says. `tests/Architecture/UserPresentationTest.php`
-  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter; the
-  `laranail/authkit` constraint is raised to it when that release is tagged.
+  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter, which
+  is why `laranail/authkit` is required at `^0.2` (above).
 
 ### Security
 
