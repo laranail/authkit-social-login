@@ -6,9 +6,11 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
-use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialRedirectInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 /**
  * Social sign-in for clients with no browser session.
@@ -26,31 +28,59 @@ abstract class AbstractApiSocialController
         private \Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface $providers,
     ) {}
 
-    /** The URL the client should open to begin sign-in. */
-    public function redirect(Request $request, SocialiteFactory $socialite): JsonResponse
+    /**
+     * The URL the client should open to begin sign-in, and the `state` and `binding` it must post
+     * back with the code.
+     *
+     * The binding is the client's proof that it started this attempt: keep it in memory, never in the
+     * URL or a log, and send it only to the callback. Without the binding required, only `url` is set.
+     */
+    public function redirect(Request $request, StatelessSocialRedirectInterface $redirect): JsonResponse
     {
-        $provider = $this->resolveProvider(request: $request);
-        $driver = $socialite->driver($provider->driver());
-
-        if (method_exists($driver, 'stateless')) {
-            $driver = $driver->stateless();
-        }
-
-        return new JsonResponse(data: [
-            'status' => 'ok',
-            'data'   => ['url' => $driver->redirect()->getTargetUrl()],
-        ]);
-    }
-
-    /** Completes sign-in from the `code` the provider returned to the client. */
-    public function callback(Request $request, StatelessSocialCallbackInterface $callback): JsonResponse
-    {
-        $request->validate(rules: ['code' => ['required', 'string']]);
-
-        $result = $callback->execute(
+        $result = $redirect->execute(
             provider: $this->resolveProvider(request: $request),
             guard: $this->guard(),
         );
+
+        $data = ['url' => $result->url];
+
+        if ($result->state !== null && $result->binding !== null) {
+            $data['state'] = $result->state;
+            $data['binding'] = $result->binding;
+        }
+
+        return $this->private(new JsonResponse(data: [
+            'status' => 'ok',
+            'data'   => $data,
+        ]));
+    }
+
+    /** Completes sign-in from the `code` the provider returned to the client, with its `state` and `binding`. */
+    public function callback(Request $request, StatelessSocialCallbackInterface $callback): JsonResponse
+    {
+        $rules = ['code' => ['required', 'string']];
+
+        if (ApiSignInAttempts::required()) {
+            $rules['state'] = ['required', 'string', 'max:255'];
+            $rules['binding'] = ['required', 'string', 'max:255'];
+        }
+
+        $request->validate(rules: $rules);
+
+        try {
+            $result = $callback->execute(
+                provider: $this->resolveProvider(request: $request),
+                guard: $this->guard(),
+            );
+        } catch (SocialProviderUnavailableException $exception) {
+            report($exception);
+
+            // 503, not 422: the client should retry, and the account is not the problem.
+            return new JsonResponse(data: [
+                'status'  => 'unavailable',
+                'message' => __('laranail/authkit-social-login::messages.provider_unavailable'),
+            ], status: 503);
+        }
 
         if ($result === null) {
             // Deliberately not more specific. Distinguishing "this address is unverified" from
@@ -62,11 +92,19 @@ abstract class AbstractApiSocialController
             ], status: 422);
         }
 
-        return new JsonResponse(data: [
+        return $this->private(new JsonResponse(data: [
             'status' => 'ok',
             'data'   => ['token' => $result->token],
-        ]);
+        ]));
     }
 
     abstract protected function guard(): string;
+
+    /** Both responses carry a secret: no cache, shared or private, may keep them. */
+    private function private(JsonResponse $response): JsonResponse
+    {
+        $response->headers->set('Cache-Control', 'no-store, private');
+
+        return $response;
+    }
 }

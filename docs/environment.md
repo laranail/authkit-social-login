@@ -10,7 +10,9 @@ keys are explained in [Configuration](configuration.md).
 | `AUTHKIT_SOCIAL_IMPLICIT_LINKING` |
 | `AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD` |
 | `AUTHKIT_SOCIAL_API_ENABLED` |
-| `AUTHKIT_SOCIAL_WEB_ENABLED` |
+| `AUTHKIT_SOCIAL_API_REQUIRE_BINDING` |
+| `AUTHKIT_SOCIAL_API_BINDING_TTL` |
+| `AUTHKIT_SOCIAL_API_BINDING_STORE` |
 | `AUTHKIT_SOCIAL_GUARD` |
 | `AUTHKIT_PRESET_GUARD` |
 | `AUTHKIT_SOCIAL_WEB_PREFIX` |
@@ -42,6 +44,8 @@ keys are explained in [Configuration](configuration.md).
 | `AUTHKIT_FACEBOOK_CLIENT_ID` |
 | `AUTHKIT_FACEBOOK_CLIENT_SECRET` |
 | `AUTHKIT_FACEBOOK_REDIRECT` |
+
+Names this package no longer reads, and what replaced them, are in [Upgrading](upgrading.md).
 
 ## Apply changes
 

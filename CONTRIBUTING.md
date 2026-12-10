@@ -13,6 +13,7 @@ repositories block already present in `composer.json`. Then:
 composer install
 XDEBUG_MODE=off vendor/bin/pest --colors=never --no-coverage
 composer pint
+composer analyse
 ```
 
 ## What a change needs
@@ -62,7 +63,7 @@ start and the documentation index; put detailed guides in `docs/`. Link new page
 include a return link, and verify commands, route names, config keys and supported features against
 the current implementation. Link sibling-package docs by GitHub URL so they work outside a monorepo.
 
-Before opening a PR, run the sequential test command above and `composer pint`. Database jobs in
+Before opening a PR, run the sequential test command above, `composer pint` and `composer analyse`. Database jobs in
 GitHub Actions cover MySQL, MariaDB and PostgreSQL; SQLite is the default local test database.
 No local server database installation is needed. `composer test` currently selects parallel mode;
 use the explicit command above to reproduce the sequential CI run.

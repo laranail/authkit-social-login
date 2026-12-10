@@ -1,0 +1,292 @@
+<?php
+
+declare(strict_types=1);
+
+use GuzzleHttp\Client;
+use GuzzleHttp\Middleware;
+use GuzzleHttp\HandlerStack;
+use Illuminate\Http\Request;
+use GuzzleHttp\Psr7\Response;
+use Workbench\App\Models\User;
+use GuzzleHttp\Handler\MockHandler;
+use Laravel\Socialite\Facades\Socialite;
+use Simtabi\Laranail\AuthKit\Support\AuthKit;
+use Simtabi\Laranail\AuthKit\Social\Models\Social;
+use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
+use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
+
+/*
+ * Login CSRF and code replay on the session-less API (RFC 9700 sections 2.1 and 4.7).
+ *
+ * The API client relays the provider's `code` itself, so nothing ties that code to the attempt the
+ * client started unless the server records the attempt and the client proves it is the one that
+ * started it. These drive Google's real Socialite driver, answering from a queue instead of the
+ * network, so the state the provider would see and the PKCE pair it would check are the real ones.
+ */
+
+/**
+ * Point a provider's real driver at a queue of canned responses and record what it sends.
+ *
+ * @param array<int, array<string, mixed>> $sent filled with every request the driver makes
+ */
+function bindingProvider(string $provider, array &$sent, int $signIns = 1): void
+{
+    config()->set("services.{$provider}", [
+        'client_id'     => 'client-id',
+        'client_secret' => TestCredentials::secret('client'),
+        'redirect'      => "app.example://social/{$provider}",
+    ]);
+
+    $responses = [];
+    for ($i = 0; $i < $signIns; $i++) {
+        $responses[] = new Response(200, ['Content-Type' => 'application/json'], json_encode(['access_token' => TestCredentials::secret('provider'), 'token_type' => 'Bearer'], JSON_THROW_ON_ERROR));
+        $responses[] = new Response(200, ['Content-Type' => 'application/json'], json_encode(['sub' => 'google-1', 'name' => 'Ada Lovelace', 'email' => 'ada@example.com', 'email_verified' => true], JSON_THROW_ON_ERROR));
+    }
+
+    $stack = HandlerStack::create(new MockHandler($responses));
+    $stack->push(Middleware::history($sent));
+    Socialite::driver(SocialProvider::from($provider)->driver())->setHttpClient(new Client(['handler' => $stack]));
+}
+
+/** @return array{url: string, state: string, binding: string} */
+function beginApiSignIn(string $provider = 'google'): array
+{
+    return test()->getJson("/api/auth/social/{$provider}/redirect")->assertOk()->json('data');
+}
+
+/** @return array<string, string> */
+function urlQuery(string $url): array
+{
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    return $query;
+}
+
+it('hands the client a state and a binding with the URL, and keeps the binding out of the URL', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+
+    $response = $this->getJson('/api/auth/social/google/redirect')->assertOk();
+    $attempt = $response->json('data');
+    $query = urlQuery($attempt['url']);
+
+    expect($attempt['state'])->toBeString()->not->toBeEmpty()
+        ->and($attempt['binding'])->toBeString()->toHaveLength(64)
+        ->and($query['state'])->toBe($attempt['state'])
+        ->and($attempt['url'])->not->toContain($attempt['binding'])
+        ->and($response->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($sent)->toBeEmpty();
+});
+
+it('signs in when the code comes back with its state and binding, proving PKCE on the exchange', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+    $query = urlQuery($attempt['url']);
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']])
+        ->assertOk()
+        ->assertJsonStructure(['data' => ['token']])
+        ->assertHeader('Cache-Control', 'no-store, private');
+
+    // The provider would refuse a verifier that does not hash to the challenge it was shown.
+    parse_str((string) $sent[0]['request']->getBody(), $exchange);
+    expect($query['code_challenge_method'])->toBe('S256')
+        ->and($exchange['code'])->toBe('provider-code')
+        ->and($exchange['code_verifier'])->toBeString()->not->toBeEmpty()
+        ->and(rtrim(strtr(base64_encode(hash('sha256', $exchange['code_verifier'], true)), '+/', '-_'), '='))->toBe($query['code_challenge'])
+        ->and($exchange)->not->toHaveKey('binding');
+    $this->assertDatabaseHas('socials', ['provider' => 'google', 'provider_id' => 'google-1']);
+});
+
+it('refuses a callback missing its state or binding, before any exchange', function (string $missing): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+    $body = ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']];
+    unset($body[$missing]);
+
+    $this->postJson('/api/auth/social/google/callback', $body)->assertUnprocessable()->assertJsonValidationErrors($missing);
+
+    expect($sent)->toBeEmpty()->and(User::query()->count())->toBe(0);
+})->with(['state', 'binding']);
+
+it('refuses a wrong binding without exchanging the code, and without spending the attempt', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => bin2hex(random_bytes(32))])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', __('laranail/authkit-social-login::messages.sign_in_failed'));
+    expect($sent)->toBeEmpty();
+
+    // Anyone can read a state off a URL; a wrong guess must not cancel the real client's attempt.
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']])->assertOk();
+});
+
+it("refuses an attacker's code delivered to the victim's client with the attacker's state", function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    // The attacker starts an attempt of their own and completes it at the provider as themselves.
+    $attacker = beginApiSignIn();
+    $victim = beginApiSignIn();
+
+    // The victim's client relays the code and state that arrived on its redirect, with its own binding.
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'attacker-code', 'state' => $attacker['state'], 'binding' => $victim['binding']])
+        ->assertUnprocessable();
+
+    expect($sent)->toBeEmpty()->and(Social::query()->count())->toBe(0);
+});
+
+it('refuses a replayed state', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent, signIns: 2);
+    $attempt = beginApiSignIn();
+    $body = ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']];
+
+    $this->postJson('/api/auth/social/google/callback', $body)->assertOk();
+    $this->postJson('/api/auth/social/google/callback', $body)->assertUnprocessable();
+
+    expect($sent)->toHaveCount(2);
+});
+
+it('refuses an expired state', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+
+    $this->travel(601)->seconds();
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']])
+        ->assertUnprocessable();
+    expect($sent)->toBeEmpty();
+});
+
+it('caps a configured lifetime at ten minutes', function (): void {
+    config()->set('laranail.authkit-social-login.api.binding.ttl', 3600);
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+
+    $this->travel(601)->seconds();
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']])
+        ->assertUnprocessable();
+    expect($sent)->toBeEmpty();
+});
+
+it('refuses a state issued for one provider on another', function (): void {
+    $google = [];
+    $github = [];
+    bindingProvider('google', $google);
+    bindingProvider('github', $github);
+    $attempt = beginApiSignIn('google');
+
+    $this->postJson('/api/auth/social/github/callback', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => $attempt['binding']])
+        ->assertUnprocessable();
+
+    expect($github)->toBeEmpty()->and($google)->toBeEmpty();
+});
+
+it('refuses an attempt recorded for another guard', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $state = bin2hex(random_bytes(20));
+    $binding = app(ApiSignInAttempts::class)->issue(state: $state, provider: 'google', guard: 'admin', session: ['state' => $state], pkce: false);
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', 'state' => $state, 'binding' => $binding])
+        ->assertUnprocessable();
+    expect($sent)->toBeEmpty();
+});
+
+it('enforces the binding in the action, not only at the route', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    $attempt = beginApiSignIn();
+    $this->app->instance('request', Request::create('/', 'POST', ['code' => 'provider-code', 'state' => $attempt['state'], 'binding' => bin2hex(random_bytes(32))]));
+
+    expect(app(StatelessSocialCallbackInterface::class)->execute(SocialProvider::GOOGLE, AuthKit::guard()))->toBeNull()
+        ->and($sent)->toBeEmpty();
+});
+
+it('adds PKCE only for the providers listed for it', function (string $provider, bool $pkce): void {
+    $sent = [];
+    bindingProvider($provider, $sent);
+
+    expect(urlQuery(beginApiSignIn($provider)['url']))->{$pkce ? 'toHaveKey' : 'not'}('code_challenge');
+})->with([['google', true], ['github', true], ['facebook', false]]);
+
+it('starts an X sign-in, whose PKCE Socialite always turns on', function (): void {
+    // X's driver keeps its PKCE verifier in the session whatever it is told, so a session-less start
+    // used to fail with "Session store not set on request" before a URL existed.
+    $sent = [];
+    bindingProvider('x', $sent);
+    $attempt = beginApiSignIn('x');
+    $query = urlQuery($attempt['url']);
+
+    expect($query['state'])->toBe($attempt['state'])
+        ->and($query['code_challenge_method'])->toBe('S256');
+});
+
+it('starts an Apple sign-in carrying the nonce its callback checks', function (): void {
+    // Apple's driver refuses a stateless callback outright, for want of a nonce to check the identity
+    // token against. The attempt's own session now carries one.
+    $sent = [];
+    bindingProvider('apple', $sent);
+
+    expect(urlQuery(beginApiSignIn('apple')['url']))->toHaveKey('nonce');
+});
+
+it('turns the binding off with one setting, restoring the old exchange', function (): void {
+    config()->set('laranail.authkit-social-login.api.binding.required', false);
+    $sent = [];
+    bindingProvider('google', $sent);
+
+    $attempt = beginApiSignIn();
+    expect($attempt)->toHaveKey('url')->not->toHaveKey('state')->not->toHaveKey('binding')
+        ->and(urlQuery($attempt['url']))->not->toHaveKey('state');
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code'])->assertOk();
+    expect($sent)->toHaveCount(2);
+});
+
+it('ships the binding on, with an attempt that lives ten minutes at most', function (): void {
+    $shipped = require dirname(__DIR__, 2) . '/config/authkit-social-login.php';
+
+    expect($shipped['api']['binding']['required'])->toBeTrue()
+        ->and($shipped['api']['binding']['ttl'])->toBeLessThanOrEqual(600)
+        ->and($shipped['api']['pkce'])->toBe(['google', 'github', 'x']);
+});
+
+it('asks the provider for the configured scopes and parameters on the API too', function (): void {
+    $sent = [];
+    bindingProvider('google', $sent);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com', 'prompt' => 'select_account']);
+
+    $query = urlQuery(beginApiSignIn()['url']);
+
+    expect($query['scope'])->toContain('calendar.readonly')
+        ->and($query['hd'])->toBe('example.com')
+        ->and($query['prompt'])->toBe('select_account');
+});
+
+it('leaves the driver Socialite shares untouched when it starts an API sign-in', function (): void {
+    // The redirect leg works on a copy. Before 2026-12 it set scopes, PKCE and a session-bearing
+    // request on the driver Socialite caches for the whole process, and had to put the request back.
+    $sent = [];
+    bindingProvider('google', $sent);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+
+    $shared = app(Laravel\Socialite\Contracts\Factory::class)->driver('google');
+    $scopesBefore = $shared->getScopes();
+
+    expect(urlQuery(beginApiSignIn()['url'])['scope'])->toContain('calendar.readonly');
+
+    expect(app(Laravel\Socialite\Contracts\Factory::class)->driver('google'))->toBe($shared)
+        ->and($shared->getScopes())->toBe($scopesBefore)
+        ->and($shared->getScopes())->not->toContain('https://www.googleapis.com/auth/calendar.readonly');
+});

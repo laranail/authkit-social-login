@@ -11,8 +11,18 @@ See [Configuration](configuration.md).
 
 Register the exact absolute redirect URI, including the configured prefix. Explicit linking uses
 `/social/{provider}/connect/callback`, distinct from sign-in's callback. Keep the same URI through
-the authorization and token exchange. In browser flows retain session cookies and state; in
-stateless clients secure the application callback. See [Provider setup](social-login.md).
+the authorization and token exchange. In browser flows retain session cookies and state. An API
+client must post the `state` from the redirect URI and the `binding` from the redirect response, to
+the same provider, within ten minutes, once; behind more than one server, attempts need a shared
+cache store (`api.binding.store`). See [Provider setup](social-login.md) and
+[Social sign-in without a session](social-login.md#the-state-and-binding).
+
+## Sign-in answers 503, or says the provider could not be reached
+
+The token exchange with the provider failed on the network or with a 5xx, so this is the provider's
+outage or the server's egress, not the account. Check the reported
+`SocialProviderUnavailableException`: its previous exception is the Guzzle error, with the host and
+status. Confirm the server can reach the provider's token endpoint, then retry.
 
 ## Provider returns an email but sign-in fails
 

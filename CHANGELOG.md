@@ -7,18 +7,64 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed -- BREAKING: requires AuthKit 0.2
+
+- `laranail/authkit` is required at `^0.2`, the first release with `AbstractAuthController::presentUser()`,
+  which the callback's JSON branch now sends the user through. Against AuthKit 0.1.x that branch would
+  call a method that does not exist, so the constraint is what keeps the two from being installed together.
+
+### Security -- the JSON callback no longer sends the encrypted two-factor secret
+
+- A web callback answered as JSON put the signed-in model straight into `data.user`, so any
+  attribute its `$hidden` did not list went to the client -- Fortify's two-factor secret and
+  recovery codes among them, as ciphertext. It now goes through AuthKit's user presenter, which
+  removes the stored credentials whatever the model says. `tests/Architecture/UserPresentationTest.php`
+  fails on a response that bypasses it. This needs the AuthKit release that adds the presenter; the
+  `laranail/authkit` constraint is raised to it when that release is tagged.
+
+### Security
+
+- **Breaking for API clients:** session-less social sign-in is bound to the client that started it.
+  The API called Socialite's `stateless()` and put nothing in place of the `state` check it drops,
+  so the callback exchanged any code it was handed: login CSRF and the replay of a leaked code were
+  both open (RFC 9700, sections 2.1 and 4.7). The redirect now returns `state` and a secret `binding`
+  with the URL, and the callback requires both back, for the same provider and guard, within ten
+  minutes, once, compared in constant time and spent before the exchange. The attempt lives in the
+  cache (`api.binding.store`), so Socialite's own state check runs again. Google, GitHub and X are
+  also asked for PKCE (S256), configurable in `api.pkce`. `AUTHKIT_SOCIAL_API_REQUIRE_BINDING=false`
+  restores the old exchange and removes this protection. Both API responses now carry
+  `Cache-Control: no-store`. See `docs/upgrading.md` for the client changes.
+
 ### Changed
 
+- A provider that cannot be reached, or that answers the code exchange with a 5xx, now reads as
+  unavailable instead of a server error: the API and JSON callbacks answer **503** with
+  `status: unavailable`, the browser callbacks send the user back with a retry message, and a
+  `SocialProviderUnavailableException` naming the provider is reported. It was a 500 on all three
+  callbacks. A provider's 4xx is still a failed sign-in (422).
+- The API redirect leg works on a copy of the driver Socialite caches, with a blank request, so the
+  scopes, PKCE and session it sets no longer land on the driver the rest of the process shares.
+  `StatelessSocialRedirect` no longer takes the framework `Request`.
+- **Breaking for PHP 8.4 consumers:** the PHP floor is now `^8.5` (was `^8.4.1 || ^8.5`). An
+  application on PHP 8.4 stays on the previous release. CI requires PHP 8.5 and runs PHP 8.6 as an
+  informational job that cannot block a merge, since Laravel 13 supports PHP 8.3 to 8.5 only.
 - Run shared facade/config-key guards and two-request state isolation checks alongside real driver-contract and published-config tests.
 - Inject authentication service dependencies; retain documented line-level exceptions for public static compatibility APIs and framework-owned construction.
 
 - Standardized the README, documentation navigation, installation and feature-scope guidance;
   added localization and troubleshooting references and corrected stale setup instructions.
 - Aligned contribution guidance and GitHub issue/PR templates with the shared repository conventions.
+- The connect and linked-accounts controllers refuse a request with no authenticated user with a
+  `LogicException` naming the route, and a passed social result with no user is refused before
+  sign-in. Both were a `TypeError` further in; each arises only from a misregistered route.
 
 ### Added
 
 - Provider authentication success/failure and identity link/unlink events, with metadata-only payloads and idempotent mutation dispatch.
+- Larastan at level 8 over `src/` and `database/` (`composer analyse`), run in CI with a baseline that
+  may shrink but never grow, and a guard refusing any baseline entry that means the code cannot work.
+- A documentation guard: exact page count, index footers, README links, one H1 per page, and a
+  two-way check between the environment names the config reads and the ones the docs name.
 
 - Collect architecture tests in the default PHPUnit suite and require package-tools `^0.1.13` for shared guards.
 
@@ -59,6 +105,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **The API sign-in redirect asks for the configured `scopes` and `with` parameters**, as the browser
+  redirect already did. It sent the driver's defaults only, so Google's `hd` domain hint and
+  `prompt=select_account` never reached the provider on the API. Both legs now read them through
+  `Support\ProviderOptions`.
+
+- API sign-in with X failed before returning a URL ("Session store not set on request"), because
+  X's driver keeps its PKCE verifier in a session; the attempt now has one. Apple's API redirect now
+  keeps the nonce its callback checks, which the stateless exchange had nowhere to keep.
+
+- The installer's provider prompt crashed before it appeared. Run without `--social` in an
+  interactive terminal -- the path `docs/getting-started.md` documents -- it passed Symfony's
+  `ChoiceQuestion` an array default, a `TypeError`. A label default is no better: the multiple-choice
+  prompt looks defaults up by key, warns, and retries without limit. The default is now Google's key.
+  Every installer test passed `--social`, so none reached the prompt; two now answer it through the
+  real question helper. Larastan had reported the bug, and the baseline held it.
 - `SocialProvider::hasVerifiedEmail()` short-circuits on `assertsEmailVerified()`. The documented
   takeover guard is both halves; only one was consulted, so the two exhaustive matches were
   expected to agree rather than made to. Nothing was exploitable — the one provider asserting

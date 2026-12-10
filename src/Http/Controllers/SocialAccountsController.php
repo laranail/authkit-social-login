@@ -12,12 +12,15 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialProviders;
 use Simtabi\Laranail\AuthKit\Social\Services\SocialAccountService;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\UnlinkSocialAccountInterface;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\Concerns\ResolvesAuthenticatedUser;
 
 class SocialAccountsController
 {
+    use ResolvesAuthenticatedUser;
+
     public function index(Request $request, SocialAccountService $accounts): View
     {
-        $user = $request->user();
+        $user = $this->authenticatedUser($request);
 
         $linkedAccounts = $accounts->forUser($user)->map(fn ($social): array => [
             'slug'       => is_string($social->provider) ? $social->provider : $social->provider->slug(),
@@ -53,7 +56,7 @@ class SocialAccountsController
             abort(404);
         }
 
-        if (! $unlink->execute(user: $request->user(), provider: $resolved)) {
+        if (! $unlink->execute(user: $this->authenticatedUser($request), provider: $resolved)) {
             return back()->withErrors([
                 'provider' => __('laranail/authkit-social-login::messages.only_sign_in_method_error'),
             ]);

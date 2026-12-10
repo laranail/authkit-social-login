@@ -13,8 +13,10 @@ that is the OAuth package's role.
 See [Provider setup](social-login.md#supported-providers-and-setup) for credentials, callback URLs,
 Apple's POST callback and expiring secret, X email access, LinkedIn OpenID and PayPal sandbox mode.
 
-API clients send an authorization code, not an arbitrary provider access token. The client must
-secure its own redirect flow; the stateless exchange does not use a browser session's state check.
+API clients send an authorization code, not an arbitrary provider access token, with the `state` and
+secret binding the redirect leg issued, so a code is accepted only from the client that started the
+attempt, once, within ten minutes. Google, GitHub and X add PKCE. The binding can be turned off, which
+removes that protection; see [Social sign-in without a session](social-login.md#the-state-and-binding).
 Facebook Limited Login token exchange is not implemented. Provider credentials and approval remain
 application-owned, and mocked tests do not replace a live callback check for your provider app.
 

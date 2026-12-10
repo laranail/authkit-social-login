@@ -6,6 +6,7 @@ use Workbench\App\Models\User;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 
 function apiSocialiteUser(array $raw = ['email_verified' => true]): SocialiteUser
 {
@@ -26,18 +27,18 @@ it('ships with API social sign-in off', function (): void {
     expect($shipped['api']['enabled'])->toBeFalse();
 });
 
-it('hands the client a URL to open', function (): void {
-    Socialite::fake(driver: SocialProvider::GOOGLE->driver());
+it('hands the client a URL to open, with the state and binding to send back', function (): void {
+    config()->set('services.google', ['client_id' => 'client-id', 'client_secret' => TestCredentials::secret('client'), 'redirect' => 'app.example://social/google']);
 
     $this->getJson('/api/auth/social/google/redirect')
         ->assertOk()
-        ->assertJsonStructure(['status', 'data' => ['url']]);
+        ->assertJsonStructure(['status', 'data' => ['url', 'state', 'binding']]);
 });
 
 it('signs in from an authorization code and returns a token', function (): void {
     Socialite::fake(driver: SocialProvider::GOOGLE->driver(), user: apiSocialiteUser());
 
-    $response = $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code']);
+    $response = $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...apiSignInAttempt('google')]);
 
     $response->assertOk()->assertJsonStructure(['status', 'data' => ['token']]);
     $this->assertDatabaseHas('users', ['email' => 'ada@example.com']);
@@ -46,7 +47,7 @@ it('signs in from an authorization code and returns a token', function (): void 
 
 it('requires a code', function (): void {
 
-    $this->postJson('/api/auth/social/google/callback', [])->assertStatus(422);
+    $this->postJson('/api/auth/social/google/callback', apiSignInAttempt('google'))->assertStatus(422)->assertJsonValidationErrors('code');
 });
 
 it('applies the same verification rule as the browser flow', function (): void {
@@ -58,8 +59,11 @@ it('applies the same verification rule as the browser flow', function (): void {
         user: apiSocialiteUser(['email_verified' => false]),
     );
 
-    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code'])
-        ->assertStatus(422);
+    // With a valid attempt, so the refusal is the verification rule's and not the binding's.
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...apiSignInAttempt('google')])
+        ->assertStatus(422)
+        ->assertJsonPath('message', __('laranail/authkit-social-login::messages.sign_in_failed'));
+    expect(User::query()->count())->toBe(1);
 });
 
 it('does not say why sign-in failed', function (): void {
@@ -70,13 +74,14 @@ it('does not say why sign-in failed', function (): void {
         user: apiSocialiteUser(['email_verified' => false]),
     );
 
-    $body = $this->postJson('/api/auth/social/google/callback', ['code' => 'c'])->json();
+    $body = $this->postJson('/api/auth/social/google/callback', ['code' => 'c', ...apiSignInAttempt('google')])->assertStatus(422)->json();
 
-    expect($body['message'] ?? '')->not->toContain('verified')
+    expect($body['message'] ?? '')->toBe(__('laranail/authkit-social-login::messages.sign_in_failed'))
+        ->and($body['message'] ?? '')->not->toContain('verified')
         ->and($body['message'] ?? '')->not->toContain('ada@example.com');
 });
 
 it('404s an unknown provider rather than throwing', function (): void {
 
-    $this->postJson('/api/auth/social/myspace/callback', ['code' => 'c'])->assertNotFound();
+    $this->postJson('/api/auth/social/myspace/callback', ['code' => 'c', 'state' => 's', 'binding' => 'b'])->assertNotFound();
 });

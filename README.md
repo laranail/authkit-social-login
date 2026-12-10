@@ -6,7 +6,7 @@
 
 > Socialite-backed sign-in, explicit identity linking and account provisioning for AuthKit.
 
-Requires PHP `^8.4.1 || ^8.5` and Laravel `^13.0`. This package is pre-1.0; review
+Requires PHP `^8.5` and Laravel `^13.0`. This package is pre-1.0; review
 [feature scope](docs/feature-scope.md) before choosing the flows to enable.
 
 ## Install
@@ -77,7 +77,9 @@ These are the pieces it touches, for a manual setup:
   `AUTHKIT_<PROVIDER>_REDIRECT` (for example `AUTHKIT_GOOGLE_CLIENT_ID`). The package's master
   switch is on by default and `AUTHKIT_SOCIAL_ENABLED=false` turns the whole package off, API
   included — it is a different scope from the feature above, which gates the browser surface only,
-  so both have to say yes. `AUTHKIT_SOCIAL_API_ENABLED=true` adds the session-less API routes.
+  so both have to say yes. `AUTHKIT_SOCIAL_API_ENABLED=true` adds the session-less API routes,
+  whose callback requires the `state` and `binding` the redirect issued
+  ([why](docs/social-login.md#the-state-and-binding)).
   Clear the configuration cache after changing them.
 
 ### Usage
@@ -115,7 +117,7 @@ The documentation lives in this repository under [`docs/`](docs/).
 - [Configuration](docs/configuration.md) — every key in `laranail.authkit-social-login`
 - [Architecture](docs/architecture.md) — how this package extends the core, and why it is built this way
 - [Release](docs/release.md) — versioning, tagging and what a release must carry
-- [Upgrading](docs/upgrading.md) — moving off the removed `web.enabled` key to the `social-login` feature
+- [Upgrading](docs/upgrading.md) — the API sign-in binding, and moving off the removed `web.enabled` key to the `social-login` feature
 
 ### Operations
 

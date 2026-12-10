@@ -4,7 +4,7 @@ Add the repositories block, require the package, then configure the providers yo
 
 ## Requirements
 
-PHP `^8.4.1 || ^8.5`, Laravel `^13.0`, and `laranail/authkit` on the same application.
+PHP `^8.5`, Laravel `^13.0`, and `laranail/authkit` on the same application.
 
 ## The repositories block
 

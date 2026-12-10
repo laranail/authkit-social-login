@@ -249,3 +249,27 @@ it('mounts connecting behind auth and signing in behind guest', function (): voi
         ->and(collect($callback)->contains(fn ($m): bool => str_starts_with((string) $m, 'auth:')))->toBeTrue()
         ->and(collect($signIn)->contains(fn ($m): bool => str_starts_with((string) $m, 'guest:')))->toBeTrue();
 });
+
+/* ---------------------------------------------------------------- outages */
+
+it('names the provider, and keeps the cause, when connecting cannot reach it', function (Throwable $failure): void {
+    unreachableGoogle($failure);
+    $user = User::factory()->create();
+    $session = connectSession();
+
+    connector()->start(connectRequest($session), $user, 'web', CB);
+
+    try {
+        connector()->complete(connectRequest($session, leg: 'connect/callback'), $user, 'web', CB);
+    } catch (Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException $exception) {
+        expect($exception->provider)->toBe('google')
+            ->and($exception->getPrevious())->toBe($failure);
+
+        return;
+    }
+
+    throw new RuntimeException('Expected the connect callback to report the provider unavailable.');
+})->with([
+    'the network'      => fn () => new GuzzleHttp\Exception\ConnectException('cURL error 7', new GuzzleHttp\Psr7\Request('POST', 'https://oauth2.googleapis.com/token')),
+    'a provider error' => fn () => new GuzzleHttp\Exception\ServerException('Bad Gateway', new GuzzleHttp\Psr7\Request('POST', 'https://oauth2.googleapis.com/token'), new GuzzleHttp\Psr7\Response(502)),
+]);

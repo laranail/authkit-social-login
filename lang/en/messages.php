@@ -6,6 +6,7 @@ return [
     'unknown_provider'                 => 'Unknown social provider.',
     'sign_in_failed'                   => 'That social account could not be used to sign in.',
     'authentication_failed'            => 'Social authentication failed.',
+    'provider_unavailable'             => 'The sign-in provider could not be reached. Try again in a moment.',
     'only_sign_in_method_error'        => 'That is the only way you can sign in, so it cannot be removed. Add another sign-in method first.',
     'social_accounts'                  => 'Social Accounts',
     'add_another_sign_in_method_first' => 'Add another sign-in method first',

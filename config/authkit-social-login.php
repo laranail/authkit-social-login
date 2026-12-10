@@ -104,8 +104,38 @@ return [
         'trust_password_column' => (bool) env(key: 'AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD', default: false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Session-less sign-in (API)
+    |--------------------------------------------------------------------------
+    |
+    | An API client has no cookie session, so Socialite's session-bound `state`
+    | cannot protect it. Instead the redirect leg records the attempt in the
+    | cache and hands the client a `state` and a secret `binding`; the callback
+    | is refused unless both come back, for the same provider and guard, within
+    | `ttl` seconds (ten minutes at most), and each attempt works once.
+    |
+    | Setting `required` to false restores the old stateless exchange, which
+    | REMOVES the API's protection against login CSRF and against the replay of
+    | a leaked authorization code. It exists only for a client that cannot be
+    | updated in step with the server; turn it back on as soon as it can.
+    |
+    | `store` names the cache store attempts live in (null: the default). With
+    | more than one application server it must be one they all share.
+    |
+    | `pkce` lists the providers asked for PKCE (S256) as well. X always uses it.
+    | Add a provider only once it supports PKCE for a confidential client.
+    |
+    */
+
     'api' => [
         'enabled' => (bool) env(key: 'AUTHKIT_SOCIAL_API_ENABLED', default: false),
+        'binding' => [
+            'required' => (bool) env(key: 'AUTHKIT_SOCIAL_API_REQUIRE_BINDING', default: true),
+            'ttl'      => (int) env(key: 'AUTHKIT_SOCIAL_API_BINDING_TTL', default: 600),
+            'store'    => env(key: 'AUTHKIT_SOCIAL_API_BINDING_STORE'),
+        ],
+        'pkce' => ['google', 'github', 'x'],
     ],
 
     'web' => [

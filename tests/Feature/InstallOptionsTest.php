@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Contracts\Console\Kernel;
+use Symfony\Component\Console\Tester\CommandTester;
 
 function installerTree(string $directory): array
 {
@@ -165,4 +167,44 @@ it('configures GitHub and Facebook credentials through the installer', function 
         }
         expect($contents)->toContain('/auth/social/github/callback')->toContain('/auth/social/facebook/callback');
     }
+});
+
+/**
+ * The installer as a terminal runs it: Symfony's real question helper reading typed answers.
+ *
+ * `expectsChoice()` would not do: it mocks the question away, so the ChoiceQuestion's default is
+ * never parsed and a default Symfony cannot accept passes unnoticed. That is how an array default
+ * shipped -- every other test here passes `--social`, which skips the prompt entirely.
+ */
+function interactiveInstaller(array $answers): CommandTester
+{
+    $command = app(Kernel::class)->all()['laranail::authkit-social-login.install'];
+    $tester = new CommandTester($command);
+    $tester->setInputs($answers);
+    $tester->execute(['--force' => true], ['interactive' => true]);
+
+    return $tester;
+}
+
+it('asks which providers to enable when none are named, and defaults to Google', function (): void {
+    // An empty answer takes the default, exactly as pressing Enter at the prompt does.
+    $tester = interactiveInstaller(['']);
+
+    $tester->assertCommandIsSuccessful();
+    expect($tester->getDisplay())->toContain('Which social login providers would you like to enable?')
+        ->and(file_get_contents(config_path('laranail/authkit-social-login.php')))->toContain("'providers' => ['google']")
+        ->and(file_get_contents(base_path('.env')))->toContain('AUTHKIT_GOOGLE_CLIENT_ID=')
+        ->not->toContain('AUTHKIT_GITHUB_CLIENT_ID=');
+});
+
+it('enables the providers chosen at the prompt', function (): void {
+    $tester = interactiveInstaller(['GitHub,Facebook']);
+
+    $tester->assertCommandIsSuccessful();
+    expect(file_get_contents(config_path('laranail/authkit-social-login.php')))->toContain("'providers' => ['github', 'facebook']");
+
+    $env = file_get_contents(base_path('.env'));
+    expect($env)->toContain('AUTHKIT_GITHUB_CLIENT_ID=')
+        ->toContain('AUTHKIT_FACEBOOK_CLIENT_ID=')
+        ->not->toContain('AUTHKIT_GOOGLE_CLIENT_ID=');
 });

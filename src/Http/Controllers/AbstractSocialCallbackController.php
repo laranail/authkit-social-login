@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 
+use LogicException;
 use Illuminate\Http\Request;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Enums\AuthStatus;
@@ -11,6 +12,7 @@ use Simtabi\Laranail\AuthKit\Support\AuthResult;
 use Simtabi\Laranail\AuthKit\Contracts\LoginUserInterface;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
+use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 abstract class AbstractSocialCallbackController extends AbstractAuthController
 {
@@ -19,14 +21,20 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         SocialCallbackActionInterface $socialAction,
         LoginUserInterface $loginAction,
     ): mixed {
-        $result = $socialAction->execute(
-            request: $request,
-            guard: $this->guard(),
-        );
+        try {
+            $result = $socialAction->execute(
+                request: $request,
+                guard: $this->guard(),
+            );
+        } catch (SocialProviderUnavailableException $exception) {
+            report($exception);
+
+            return $this->unavailable(request: $request, exception: $exception);
+        }
 
         if ($request->expectsJson()) {
             return match ($result->status) {
-                AuthStatus::Passed => $this->jsonResponse(status: 'passed', data: ['user' => $result->user]),
+                AuthStatus::Passed => $this->jsonResponse(status: 'passed', data: ['user' => $result->user === null ? null : $this->presentUser($result->user)]),
                 AuthStatus::Failed => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
                 default            => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
             };
@@ -41,6 +49,16 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
 
     protected function handlePassed(Request $request, AuthResult $result, LoginUserInterface $loginAction): mixed
     {
+        // A passed result always carries its user: AuthResult::passed() is the only constructor
+        // that sets the Passed status, and it requires one. The property is nullable only because
+        // the failed and throttled results share the class. Stated here so a result built any other
+        // way fails naming the cause, instead of as a TypeError inside the login action.
+        if ($result->user === null) {
+            throw new LogicException(
+                'laranail/authkit-social-login was asked to sign in a passed social result that carries no user.',
+            );
+        }
+
         $loginAction->execute(
             user: $result->user,
             guard: $this->guard(),
@@ -52,6 +70,18 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
     protected function passed(Request $request, AuthResult $result): mixed
     {
         return redirect()->intended(default: AuthKit::afterLoginRedirect());
+    }
+
+    /** The provider could not be reached: a 503, and an invitation to try again, not a refusal. */
+    protected function unavailable(Request $request, SocialProviderUnavailableException $exception): mixed
+    {
+        $message = __('laranail/authkit-social-login::messages.provider_unavailable');
+
+        if ($request->expectsJson()) {
+            return $this->jsonResponse(status: 'unavailable', data: ['message' => $message], code: 503);
+        }
+
+        return redirect()->to(path: route('login'))->withErrors(provider: ['email' => $message]);
     }
 
     protected function failed(Request $request, AuthResult $result): mixed

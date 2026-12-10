@@ -11,9 +11,10 @@ composer pint
 
 `composer pint-fix` formats PHP before a push. `composer test` currently requests parallel mode;
 the explicit command above is the CI reproduction command. Default local tests use SQLite.
-GitHub Actions runs PHP 8.4/8.5 dependency combinations and PHP 8.5 jobs against MySQL, MariaDB and
-PostgreSQL with coverage disabled. Server database jobs run sequentially; no local database
-installation is required.
+GitHub Actions runs PHP 8.5 with lowest and stable dependencies, PHP 8.5 jobs against MySQL, MariaDB
+and PostgreSQL, and an informational PHP 8.6 job that may fail without blocking a merge (Laravel 13
+supports PHP 8.3 to 8.5 only). Coverage is disabled throughout. Server database jobs run
+sequentially; no local database installation is required.
 
 Provider tests mock remote HTTP responses, including real Socialite driver parsing. They cover
 verified-email boundaries, linked identities, explicit linking, rejection, configuration and
@@ -37,6 +38,16 @@ The normal sequential command collects `tests/Architecture` as well as feature t
   singletons and statics while flushing scoped instances. The first marker must be observed and
   cannot leak into the second request.
 - The credential guard still scans the full test tree, with runtime-generated secrets.
+- `BaselineAdmissibilityTest` refuses any `phpstan-baseline.neon` entry whose identifier means the
+  code cannot work as written (an undefined variable, a missing class or method, unreachable code).
+- `DocumentationStandardTest` holds `docs/` to the documentation standard: an exact page count,
+  the index footer as each page's last line, a README link to every page, one H1 per page, and
+  every `AUTHKIT_*` name the config reads documented, with nothing documented that it does not
+  read. Removed names may appear on [Upgrading](upgrading.md) only.
+
+Static analysis is Larastan at level 8 over `src/` and `database/`. Run it with `composer analyse`.
+The baseline may shrink but never grow: CI fails when it gains an entry, so fix a new finding rather
+than regenerating the baseline over it.
 
 For a focused run:
 

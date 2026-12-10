@@ -1,5 +1,60 @@
 # Upgrading
 
+## API social sign-in requires a `state` and `binding`
+
+**Breaking, for API clients.** With `api.enabled` on, `POST /api/auth/social/{provider}/callback`
+now requires the `state` and `binding` that `GET /api/auth/social/{provider}/redirect` issued, and
+refuses a `code` that arrives without them. A client that posts only `code` gets a 422 naming the
+missing fields. The browser flow is unchanged.
+
+### What to change in the client
+
+1. Call the redirect endpoint as before. Its `data` now holds `url`, `state` and `binding`. Keep
+   `state` and `binding` in memory for this attempt only; never write `binding` to a URL, a log or
+   persistent storage.
+2. Open `url` as before.
+3. When the provider redirects back, read `code` **and** `state` from the redirect URI. If that
+   `state` differs from the one in step 1, stop: it is not your sign-in.
+4. Post `{"code": ..., "state": ..., "binding": ...}` to the callback within ten minutes. Each attempt
+   works once; start a new one to retry.
+
+A client that cannot change yet can keep working while it is updated, at a cost:
+
+```dotenv
+AUTHKIT_SOCIAL_API_REQUIRE_BINDING=false
+```
+
+That restores the old exchange and **removes the API's protection against login CSRF and against the
+replay of a leaked authorization code**. Set it back to `true` (or delete the line) as soon as every
+client sends the binding.
+
+### What to change on the server
+
+- Behind more than one application server, attempts must live in a cache store they all share. Set
+  `AUTHKIT_SOCIAL_API_BINDING_STORE` to one (Redis, Memcached, database) if the default is per-server,
+  such as `file` or `array`; otherwise a callback landing on another server is refused.
+- Nothing to republish: a config published before this release has no `api.binding` block, and the
+  package reads the shipped defaults (required, ten minutes, the default store, PKCE for Google,
+  GitHub and X).
+- Google, GitHub and X are now asked for PKCE on the API. If a provider app is configured to refuse
+  PKCE, remove its slug from `api.pkce` in the published config.
+- A subclass of `AbstractApiSocialController` that overrides `redirect()` must now take a
+  `StatelessSocialRedirectInterface` (the leg moved into that action) and pass the guard. A subclass of
+  `StatelessSocialCallback` that overrides the constructor must also pass `ApiSignInAttempts` and the
+  `Request`.
+
+### Why
+
+The API called Socialite's `stateless()`, which drops the session-bound `state` check, and put
+nothing in its place. The callback therefore exchanged any code it was given: an attacker could sign
+a victim's client into the attacker's account (login CSRF), and a code that leaked could be redeemed
+by whoever held it. The binding gives an API client what the cookie session gives a browser. See
+[Social sign-in without a session](social-login.md#the-state-and-binding).
+
+As a side effect, X sign-in over the API now works: X's driver keeps its PKCE verifier in a session
+and failed before returning a URL when there was none. Apple's redirect now carries the nonce its
+callback checks, which the stateless exchange had no way to supply.
+
 ## `web.enabled` is replaced by the `social-login` feature
 
 **Breaking.** `laranail.authkit-social-login.web.enabled` and its `AUTHKIT_SOCIAL_WEB_ENABLED`

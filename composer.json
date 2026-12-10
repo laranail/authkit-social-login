@@ -26,8 +26,8 @@
         "docs": "https://opensource.simtabi.com/documentation/laranail/authkit-social-login/"
     },
     "require": {
-        "php": "^8.4.1 || ^8.5",
-        "laranail/authkit": "^0.1.2",
+        "php": "^8.5",
+        "laranail/authkit": "^0.2",
         "laranail/console": "^0.1",
         "laranail/enumerator": "^0.1",
         "laranail/package-tools": "^0.1.13",
@@ -37,10 +37,11 @@
         "socialiteproviders/manager": "^4.10"
     },
     "require-dev": {
-        "pestphp/pest": "^4.0",
-        "pestphp/pest-plugin-laravel": "^4.0",
+        "larastan/larastan": "^3.0",
         "laravel/pint": "^1.0",
-        "orchestra/testbench": "^11.0"
+        "orchestra/testbench": "^11.0",
+        "pestphp/pest": "^4.0",
+        "pestphp/pest-plugin-laravel": "^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -102,7 +103,13 @@
             "@pint"
         ],
         "pint": "@php vendor/bin/laranail-pint --test",
-        "pint-fix": "@php vendor/bin/laranail-pint --parallel"
+        "pint-fix": "@php vendor/bin/laranail-pint --parallel",
+        "analyse": [
+            "vendor/bin/phpstan analyse --no-progress"
+        ],
+        "analyse-baseline": [
+            "vendor/bin/phpstan analyse --no-progress --generate-baseline phpstan-baseline.neon"
+        ]
     },
     "config": {
         "sort-packages": true,

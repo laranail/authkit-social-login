@@ -41,7 +41,7 @@ it('reports accepted social authentication and one persisted link on web and API
         $result = app(SocialCallbackAction::class)->execute(auditSocialCallbackRequest(), 'web');
         expect($result->isPassed())->toBeTrue();
     } else {
-        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code')])->assertOk();
+        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code'), ...apiSignInAttempt('google')])->assertOk();
     }
     $user = User::query()->where('email', 'social-audit@example.test')->sole();
     Event::assertDispatchedTimes(Events\SocialAuthenticationSucceeded::class, 1);
@@ -56,7 +56,7 @@ it('reports accepted social authentication and one persisted link on web and API
     if ($surface === 'web') {
         app(SocialCallbackAction::class)->execute(auditSocialCallbackRequest(), 'web');
     } else {
-        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code')])->assertOk();
+        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code'), ...apiSignInAttempt('google')])->assertOk();
     }
     Event::assertDispatchedTimes(Events\IdentityLinked::class, 1);
     Event::assertDispatchedTimes(Events\SocialAuthenticationSucceeded::class, 2);
@@ -68,7 +68,7 @@ it('reports rejected identities without success or link events', function (strin
     if ($surface === 'web') {
         expect(app(SocialCallbackAction::class)->execute(auditSocialCallbackRequest(), 'web')->isPassed())->toBeFalse();
     } else {
-        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code')])->assertUnprocessable();
+        $this->postJson('/api/auth/social/google/callback', ['code' => TestCredentials::secret('code'), ...apiSignInAttempt('google')])->assertUnprocessable();
     }
     Event::assertDispatchedTimes(Events\SocialAuthenticationFailed::class, 1);
     Event::assertDispatched(Events\SocialAuthenticationFailed::class, fn ($event) => $event->provider === 'google' && $event->surface === $surface);
