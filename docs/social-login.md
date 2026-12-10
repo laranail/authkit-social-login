@@ -293,6 +293,16 @@ reaches it. `providerFields` cannot hold a `code`, `state` or `binding`; the inp
 `StatelessSocialCallbackInput::fromRequest()` builds the input from a validated callback request,
 which is what the shipped controller does, and takes every other named field as a provider field.
 
+### Drivers bound with `Socialite::extend()`
+
+Socialite caches one driver per provider for the whole process. Both API legs work on a copy of it,
+and when a leg is done they call `ApiSignInAttempts::detach()`, which points that copy at a blank
+request: the attempt's session -- its `state`, any PKCE verifier, Apple's nonce -- and the
+callback's `code` are not left on the driver. That matters for a driver of your own that keeps its
+request in an object every copy shares, such as a decorator around another provider: a copy is
+shallow, so without the detach the last attempt's session and code would stay on the shared object
+for the next request in the same worker. A driver needs a `setRequest()` for either leg to use it.
+
 ### Why this takes a code, not an access token
 
 The obvious shape is "the app signs in with the provider's SDK and posts the access token". That is

@@ -70,7 +70,8 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableExceptio
  * request of its own, so it is given one carrying those two values and the input's provider fields,
  * such as Apple's `user` object; never the binding. Like StatelessSocialRedirect, it works on a copy
  * of the driver Socialite caches for the process, so that request, the attempt's session, PKCE and
- * `stateless()` all stay with this attempt.
+ * `stateless()` all stay with this attempt. Once the code is exchanged or refused the copy is detached
+ * (ApiSignInAttempts::detach()), so neither the code nor the attempt's session stays on it.
  */
 class StatelessSocialCallback implements StatelessSocialCallbackInterface
 {
@@ -130,6 +131,10 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 
             return null;
+        } finally {
+            // The code has been exchanged or refused, so neither it nor the attempt's session is
+            // needed on the driver again.
+            $this->attempts->detach(driver: $driver);
         }
 
         $providerId = $socialiteUser->getId();

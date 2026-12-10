@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed -- an API sign-in leaves nothing of the attempt on the driver
+
+- Both API legs now end with `ApiSignInAttempts::detach()`, in a `finally`, which points the driver
+  copy they worked on at a blank request. Since 0.2.0 each leg clones the driver Socialite caches, so
+  `detach()` had no caller; but a clone is shallow, and a driver that keeps its request in an object
+  the copies share -- a decorator around another provider bound with `Socialite::extend()` -- still
+  carried the last attempt's session (`state`, PKCE verifier, Apple's nonce) and `code` into the next
+  request in the same worker. A test with such a decorator fails without either call.
+- `ApiSignInAttempts::detach()`'s `$request` is optional: left out, the driver gets a blank request.
+  Passing one works as before.
+
 ## [0.2.0] - 2026-12-10
 
 ### Changed -- BREAKING: requires AuthKit 0.2
