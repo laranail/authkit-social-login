@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-10
+
 ### Security -- a provider sign-in claims an unverified account
 
 - Someone could register in another person's address, never verify it, link their own GitHub
@@ -504,7 +506,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/laranail/authkit-social-login/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/laranail/authkit-social-login/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/laranail/authkit-social-login/releases/tag/v0.1.0

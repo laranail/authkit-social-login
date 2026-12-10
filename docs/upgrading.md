@@ -1,6 +1,6 @@
 # Upgrading
 
-## Next release: unverified accounts are claimed, and notices are sent
+## 0.2.0 to 0.2.1: unverified accounts are claimed, and notices are sent
 
 Needs AuthKit 0.2.2 or later (`"laranail/authkit": "^0.2.2"`), which ships `ClaimAccountInterface`,
 `AccountClaimed` and `StartTwoFactorChallenge`.
