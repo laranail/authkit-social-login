@@ -142,7 +142,12 @@ both GET and POST and bypasses CSRF validation for OAuth provider callbacks.
 
 ## Identity resolution and account-linking safety
 
-`ResolveSocialIdentity` uses the following order:
+`ResolveSocialIdentity` takes an `ExternalIdentity`: the provider's identifier for the person, the
+address, name, avatar, the OAuth tokens where the protocol has them, and the claims the provider
+sent. The callbacks build one from the Socialite user with `ExternalIdentity::fromSocialite()`, and
+refuse a provider answer that names no one. See [Identities from other protocols](#identities-from-other-protocols).
+
+It uses the following order:
 
 1. An existing provider/provider-ID record signs its owner in — **but only when nobody is already
    signed in**. Finishing a callback while authenticated as a different account is refused: the
@@ -196,17 +201,17 @@ use App\Models\Member;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Laravel\Socialite\Contracts\User as SocialiteUser;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
 
 final class ProvisionMember implements ProvisionSocialUserInterface
 {
-    public function create(SocialiteUser $socialUser, string $email, string $guard): Authenticatable
+    public function create(ExternalIdentity $identity, string $email, string $guard): Authenticatable
     {
         $member = Member::create([
-            'name'     => $socialUser->getName() ?? $email,
+            'name'     => $identity->name ?? $email,
             'email'    => $email,
-            'handle'   => Str::slug($socialUser->getNickname() ?? $socialUser->getId()),
+            'handle'   => Str::slug($identity->nickname ?? $identity->id),
             'password' => Hash::make(Str::random(32)),
         ]);
         $member->markEmailAsVerified();
@@ -223,6 +228,36 @@ It runs only once the registration policy allowed the sign-up and no account hol
 and the link and the events follow it, so it creates the account and nothing else. An account it
 leaves unverified gets Laravel's verification email from the `Registered` listener, which is the
 point of announcing it.
+
+### Identities from other protocols
+
+The lookup, the link (`CreateSocialAccountActionInterface`) and the sign-up
+(`ProvisionSocialUserInterface`) all take an `ExternalIdentity`, never a Socialite user. Code that
+receives a sign-in some other way, such as an OIDC claim set or a SAML assertion, builds one and passes
+it through the same rules:
+
+```php
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
+use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+
+$identity = new ExternalIdentity(
+    id: $assertion->nameId(),          // the provider's identifier for the person; never blank
+    email: $assertion->attribute('email'),
+    name: $assertion->attribute('displayName'),
+    claims: $assertion->attributes(),  // what the provider's hasVerifiedEmail() reads
+);
+
+$user = app(ResolveSocialIdentityInterface::class)->execute($provider, $identity, 'web');
+```
+
+`$provider` is a `SocialIdentityProviderInterface`, and its `hasVerifiedEmail()` still decides whether
+the address is trusted, now from `claims`. The OAuth tokens stay null where the protocol has none, and
+the link is stored without them. A blank identifier is refused when the object is built, so no rule
+further on ever sees one.
+
+Until 0.4 the three contracts took a Socialite user. The default implementations still accept one,
+convert it and raise an `E_USER_DEPRECATED` notice naming the method; that stops in 0.5. See
+[upgrading](upgrading.md).
 
 ### Notices
 
