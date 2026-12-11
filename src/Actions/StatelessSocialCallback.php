@@ -19,6 +19,7 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
@@ -152,7 +153,7 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         // in exactly one place, so an API client can never be granted something a browser could not.
         $user = $this->resolver->execute(
             provider: $provider,
-            socialUser: $socialiteUser,
+            identity: ExternalIdentity::fromSocialite($socialiteUser),
             guard: $guard,
         );
 

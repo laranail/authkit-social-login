@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -69,13 +70,13 @@ it('tells the account when a provider is connected to it', function (): void {
 it('tells an existing account when a provider is linked to it by its address', function (): void {
     $user = User::factory()->create(['email' => 'kofi@example.com']);
 
-    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, noticeIdentity(), 'web');
+    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(noticeIdentity()), 'web');
 
     expectNotice($user, SecurityChange::IDENTITY_LINKED);
 });
 
 it('sends nothing when the provider sign-in creates the account', function (): void {
-    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, noticeIdentity(email: 'new@example.com'), 'web');
+    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(noticeIdentity(email: 'new@example.com')), 'web');
 
     expect($user)->not->toBeNull();
     Notification::assertNothingSent();
@@ -83,10 +84,10 @@ it('sends nothing when the provider sign-in creates the account', function (): v
 
 it('sends nothing when a provider already linked signs in again', function (): void {
     $user = User::factory()->create(['email' => 'kofi@example.com']);
-    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, noticeIdentity(), 'web');
+    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(noticeIdentity()), 'web');
     Notification::fake();
 
-    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, noticeIdentity(), 'web');
+    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(noticeIdentity()), 'web');
 
     Notification::assertNothingSent();
 });

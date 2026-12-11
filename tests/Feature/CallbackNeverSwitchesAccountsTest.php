@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Workbench\App\Models\User;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
@@ -46,7 +47,7 @@ function resolveCallback(string $guard = 'web'): ?Illuminate\Contracts\Auth\Auth
 {
     return app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: callbackIdentity(),
+        identity: ExternalIdentity::fromSocialite(callbackIdentity()),
         guard: $guard,
     );
 }

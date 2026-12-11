@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
 use Illuminate\Http\Request;
@@ -156,7 +157,7 @@ it('explicitly connects Facebook then signs in through the linked provider ID wi
 
 it('signs a linked Facebook identity into web and API through the real driver', function (bool $api): void {
     $user = User::factory()->create();
-    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::FACEBOOK, providerIdentity());
+    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::FACEBOOK, ExternalIdentity::fromSocialite(providerIdentity()));
     realProviderDriver('facebook', [providerResponse(['access_token' => TestCredentials::secret('provider')]), providerResponse(providerProfile())], false);
     if ($api) {
         $this->postJson('/api/auth/social/facebook/callback', ['code' => 'authorization-code', ...apiSignInAttempt('facebook')])->assertOk()->assertJsonStructure(['data' => ['token']]);

@@ -21,6 +21,7 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 /**
@@ -131,7 +132,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         $social = $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
-            socialUser: $socialUser,
+            identity: ExternalIdentity::fromSocialite($socialUser),
         );
 
         $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_LINKED);

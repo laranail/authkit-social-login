@@ -15,6 +15,7 @@ use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
 class SocialCallbackAction implements SocialCallbackActionInterface
@@ -57,7 +58,7 @@ class SocialCallbackAction implements SocialCallbackActionInterface
 
         $user = $this->resolver->execute(
             provider: $provider,
-            socialUser: $socialiteUser,
+            identity: ExternalIdentity::fromSocialite($socialiteUser),
             guard: $guard,
         );
 

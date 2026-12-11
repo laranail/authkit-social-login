@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Workbench\App\Models\User;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
@@ -65,7 +66,7 @@ it('returns existing socialable when social record matches', function (): void {
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(),
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
         guard: 'web',
     );
 
@@ -87,7 +88,7 @@ it('updates tokens on existing social record', function (): void {
 
     app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(),
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
         guard: 'web',
     );
 
@@ -100,7 +101,7 @@ it('auto-links by email only when provider asserts email is verified', function 
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email_verified' => true]),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => true])),
         guard: 'web',
     );
 
@@ -113,7 +114,7 @@ it('does not auto-link by email when provider has not verified it', function ():
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email_verified' => false]),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => false])),
         guard: 'web',
     );
 
@@ -123,7 +124,7 @@ it('does not auto-link by email when provider has not verified it', function ():
 it('does not create a user when the provider has not verified the email', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email_verified' => false]),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => false])),
         guard: 'web',
     );
 
@@ -137,7 +138,7 @@ it('does not treat a string false verification claim as verified', function (): 
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email_verified' => 'false']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => 'false'])),
         guard: 'web',
     );
 
@@ -148,7 +149,7 @@ it('does not treat a string false verification claim as verified', function (): 
 it('accepts LinkedIns documented email verification claim', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::LINKEDIN,
-        socialUser: socialiteUser(['email_verified' => 'true']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => 'true'])),
         guard: 'web',
     );
 
@@ -161,7 +162,7 @@ it('does not auto-link when raw user has no verification field', function (): vo
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUserWithoutVerification(),
+        identity: ExternalIdentity::fromSocialite(socialiteUserWithoutVerification()),
         guard: 'web',
     );
 
@@ -171,7 +172,7 @@ it('does not auto-link when raw user has no verification field', function (): vo
 it('returns null when socialite user has no email and no social record exists', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email' => null]),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email' => null])),
         guard: 'web',
     );
 
@@ -181,7 +182,7 @@ it('returns null when socialite user has no email and no social record exists', 
 it('creates a new user when no match and email is verified', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(),
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
         guard: 'web',
     );
 
@@ -194,7 +195,7 @@ it('creates a new user when no match and email is verified', function (): void {
 it('normalizes and verifies email addresses trusted from a provider', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(['email' => 'John@Example.COM']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email' => 'John@Example.COM'])),
         guard: 'web',
     );
 
@@ -212,7 +213,7 @@ it('links social account to authenticated user, with the deprecated opt-in enabl
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::GOOGLE,
-        socialUser: socialiteUser(),
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
         guard: 'web',
     );
 
@@ -224,7 +225,7 @@ it('links social account to authenticated user, with the deprecated opt-in enabl
 it('accepts the confirmed address X returns as its verification claim', function (): void {
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::X,
-        socialUser: socialiteUser(['confirmed_email' => 'john@example.com']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['confirmed_email' => 'john@example.com'])),
         guard: 'web',
     );
 
@@ -240,7 +241,7 @@ it('reads each provider’s own claim, so X is unverified without confirmed_emai
     // the wrong key here would hand an account over on a claim X never made.
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::X,
-        socialUser: socialiteUser(),
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
         guard: 'web',
     );
 
@@ -253,7 +254,7 @@ it('accepts the string email_verified Apple sends rather than a real boolean', f
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::APPLE,
-        socialUser: socialiteUser(['email_verified' => 'true']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => 'true'])),
         guard: 'web',
     );
 
@@ -266,7 +267,7 @@ it('does not link an Apple identity whose email_verified is the string false', f
 
     $user = app(ResolveSocialIdentity::class)->execute(
         provider: SocialProvider::APPLE,
-        socialUser: socialiteUser(['email_verified' => 'false']),
+        identity: ExternalIdentity::fromSocialite(socialiteUser(['email_verified' => 'false'])),
         guard: 'web',
     );
 

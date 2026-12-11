@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use GuzzleHttp\Client;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\HandlerStack;
@@ -214,7 +215,7 @@ it('never links or provisions by a Microsoft address, whatever the payload claim
 it('signs a linked Microsoft identity in through the real driver', function (): void {
     $user = User::factory()->create();
     $raw = ['id' => 'ms-1', 'email' => null, 'name' => 'Ama'];
-    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::MICROSOFT, (new SocialiteUser)->setRaw($raw)->map($raw));
+    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::MICROSOFT, ExternalIdentity::fromSocialite((new SocialiteUser)->setRaw($raw)->map($raw)));
 
     $driver = workDriver('microsoft', [
         workResponse(['access_token' => TestCredentials::secret('provider')]),
