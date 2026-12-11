@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Workbench\App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Auth\Events\Registered;
@@ -13,6 +12,7 @@ use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Events\UserRegistered;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Actions\ResolveSocialIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
 

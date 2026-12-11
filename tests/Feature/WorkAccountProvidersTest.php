@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use GuzzleHttp\Client;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\HandlerStack;
@@ -18,6 +17,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Services\GitLabSocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Services\BitbucketSocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Services\MicrosoftSocialProvider;

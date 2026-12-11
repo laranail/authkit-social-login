@@ -17,7 +17,7 @@ it('carries what a Socialite driver returned', function (): void {
     $refresh = TestCredentials::secret('refresh');
 
     $user = (new SocialiteUser)->setRaw($raw)->map([
-        'id' => 'g-42', 'name' => 'Ama Owusu', 'nickname' => 'ama', 'email' => 'ama@example.com',
+        'id'     => 'g-42', 'name' => 'Ama Owusu', 'nickname' => 'ama', 'email' => 'ama@example.com',
         'avatar' => 'https://example.com/ama.png',
     ]);
     $user->setToken($token)->setRefreshToken($refresh)->setExpiresIn(3600);

@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Illuminate\Support\Facades\Hash;
 use Workbench\App\Models\VerifyingUser;
 use Simtabi\Laranail\AuthKit\Models\Passkey;
@@ -11,6 +10,7 @@ use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Actions\ResetUserPassword;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Actions\ResolveSocialIdentity;
 
 // Someone registers in another person's address, never verifies it, and links their own GitHub
