@@ -7,6 +7,31 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added -- an identity that does not depend on Socialite
+
+- `ExternalIdentity`: the person a provider says signed in, with the provider's identifier (never
+  blank), the address, name, nickname, avatar, the OAuth tokens where the protocol has them, and the
+  provider's claims. `ExternalIdentity::fromSocialite()` builds one from a Socialite user. An OIDC
+  claim set or a SAML assertion can now go through the same lookup, link and sign-up rules. See
+  [identities from other protocols](docs/social-login.md#identities-from-other-protocols).
+
+### Changed -- the sign-in seams take an ExternalIdentity (breaking for implementers)
+
+- `ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and
+  `ProvisionSocialUserInterface::create()` take an `ExternalIdentity` instead of a Socialite user. A
+  class implementing one must change its signature; see [upgrading](docs/upgrading.md).
+- The provider's `hasVerifiedEmail()` reads the identity's `claims`, which hold what the Socialite
+  user's `getRaw()` returned, so the trust decision is unchanged.
+- The browser callback, the API callback and the connect flow refuse a provider answer with no
+  identifier through `ExternalIdentity`, with the same responses as before. A blank address, name,
+  nickname or avatar now reads as missing.
+
+### Deprecated
+
+- Passing a Socialite user to `ResolveSocialIdentity::execute()`, `CreateSocialAccountAction::execute()`
+  or `ProvisionSocialUser::create()`. It is converted and still works, with an `E_USER_DEPRECATED`
+  notice naming the method; it stops being accepted in 0.5.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added -- GitLab, Bitbucket, Slack and Microsoft

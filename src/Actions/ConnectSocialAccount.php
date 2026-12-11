@@ -6,6 +6,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use LogicException;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Exception\ConnectException;
@@ -15,6 +16,7 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityLinkingInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
@@ -108,15 +110,17 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
-        $providerId = $socialUser->getId();
-
-        if ((! is_string($providerId) && ! is_int($providerId)) || trim((string) $providerId) === '') {
+        // A driver that names no one has signed no one in. ExternalIdentity is never built without
+        // the provider's identifier, so the rule lives there and this only answers the refusal.
+        try {
+            $identity = ExternalIdentity::fromSocialite($socialUser);
+        } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
         $existing = Social::query()
             ->where('provider', $provider->slug())
-            ->where('provider_id', $socialUser->getId())
+            ->where('provider_id', $identity->id)
             ->first();
 
         // The owner lookup lives here because this package owns the table; the rule about what
@@ -131,7 +135,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         $social = $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
-            socialUser: $socialUser,
+            identity: $identity,
         );
 
         $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_LINKED);

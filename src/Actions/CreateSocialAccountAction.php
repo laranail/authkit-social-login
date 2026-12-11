@@ -7,6 +7,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
 
@@ -16,21 +17,26 @@ class CreateSocialAccountAction implements CreateSocialAccountActionInterface
         private \Illuminate\Contracts\Events\Dispatcher $events,
     ) {}
 
-    public function execute(Authenticatable $authenticatable, SocialIdentityProviderInterface $provider, SocialiteUser $socialUser): Social
+    /**
+     * @param ExternalIdentity|SocialiteUser $identity a Socialite user is deprecated since 0.4 and still converted
+     */
+    public function execute(Authenticatable $authenticatable, SocialIdentityProviderInterface $provider, ExternalIdentity|SocialiteUser $identity): Social
     {
+        $identity = ExternalIdentity::fromLegacyInput($identity, self::class . '::execute()');
+
         $social = Social::create([
             'socialable_type' => get_class($authenticatable),
             'socialable_id'   => $authenticatable->getAuthIdentifier(),
             'provider'        => $provider,
-            'provider_id'     => $socialUser->getId(),
-            'name'            => $socialUser->getName(),
-            'nickname'        => $socialUser->getNickname(),
-            'email'           => $socialUser->getEmail(),
-            'avatar_url'      => $socialUser->getAvatar(),
-            'token'           => $socialUser->token,
-            'refresh_token'   => $socialUser->refreshToken,
-            'expires_at'      => $socialUser->expiresIn
-                ? now()->addSeconds($socialUser->expiresIn)
+            'provider_id'     => $identity->id,
+            'name'            => $identity->name,
+            'nickname'        => $identity->nickname,
+            'email'           => $identity->email,
+            'avatar_url'      => $identity->avatarUrl,
+            'token'           => $identity->token,
+            'refresh_token'   => $identity->refreshToken,
+            'expires_at'      => $identity->expiresIn
+                ? now()->addSeconds($identity->expiresIn)
                 : null,
         ]);
 

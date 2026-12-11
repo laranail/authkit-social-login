@@ -16,6 +16,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Services\GitHubSocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
 
@@ -156,7 +157,7 @@ it('explicitly connects Facebook then signs in through the linked provider ID wi
 
 it('signs a linked Facebook identity into web and API through the real driver', function (bool $api): void {
     $user = User::factory()->create();
-    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::FACEBOOK, providerIdentity());
+    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::FACEBOOK, ExternalIdentity::fromSocialite(providerIdentity()));
     realProviderDriver('facebook', [providerResponse(['access_token' => TestCredentials::secret('provider')]), providerResponse(providerProfile())], false);
     if ($api) {
         $this->postJson('/api/auth/social/facebook/callback', ['code' => 'authorization-code', ...apiSignInAttempt('facebook')])->assertOk()->assertJsonStructure(['data' => ['token']]);
@@ -197,6 +198,28 @@ it('rejects provider responses without an identity', function (string $provider)
         ->assertUnprocessable()->assertJsonMissingValidationErrors();
     expect(Social::query()->count())->toBe(0)->and(User::query()->count())->toBe(0);
 })->with(['github', 'facebook']);
+
+it('rejects a browser callback whose provider names no one', function (?string $id): void {
+    Socialite::fake('github', providerIdentity(id: $id));
+
+    $this->get('/auth/social/github/callback?code=authorization-code&state=valid-state')
+        ->assertRedirect('/login')->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(Social::query()->count())->toBe(0)->and(User::query()->count())->toBe(0);
+})->with(['missing' => null, 'empty' => '', 'blank' => '  ']);
+
+it('refuses to connect a provider that names no one', function (?string $id): void {
+    $user = User::factory()->create();
+    Socialite::fake('github', providerIdentity(id: $id));
+
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get('/auth/social/github/connect')->assertRedirect();
+    $this->withCookie(config('session.cookie'), session()->getId())->get('/auth/social/github/connect/callback')
+        ->assertRedirect()->assertSessionHasErrors('provider');
+
+    $this->assertAuthenticatedAs($user);
+    expect(Social::query()->count())->toBe(0);
+})->with(['missing' => null, 'empty' => '', 'blank' => '  ']);
 
 it('handles a rejected explicit-link exchange without changing the signed-in account', function (): void {
     $user = User::factory()->create();

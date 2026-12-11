@@ -1,5 +1,23 @@
 # Upgrading
 
+## 0.3.0 to the next release: the sign-in seams take an ExternalIdentity
+
+- **`ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and
+  `ProvisionSocialUserInterface::create()` take an `ExternalIdentity` where they took a Socialite
+  user.** A class implementing one of them changes its signature: the parameter becomes
+  `ExternalIdentity $identity`, and `$socialUser->getName()`, `getNickname()`, `getId()`,
+  `getEmail()`, `getAvatar()`, `token`, `refreshToken`, `expiresIn` and `getRaw()` become
+  `$identity->name`, `nickname`, `id`, `email`, `avatarUrl`, `token`, `refreshToken`, `expiresIn` and
+  `claims`. The example under [Provisioning the account](social-login.md#provisioning-the-account)
+  shows the new shape.
+- **Code that calls one of them** builds the argument with
+  `ExternalIdentity::fromSocialite($socialiteUser)`. The default implementations
+  (`ResolveSocialIdentity`, `CreateSocialAccountAction`, `ProvisionSocialUser`) still accept a
+  Socialite user, convert it and raise `E_USER_DEPRECATED` naming the method; they stop accepting
+  one in 0.5. A call that names the argument `socialUser:` must rename it `identity:`.
+- **A blank address, name, nickname or avatar from a provider now reads as missing.** An empty
+  address no longer reaches the lookup as an address.
+
 ## 0.2.1 to 0.3.0: provider sign-up follows the registration policy
 
 Needs AuthKit 0.3 (`"laranail/authkit": "^0.3"`), the release that ships `RegistrationPolicyInterface`,

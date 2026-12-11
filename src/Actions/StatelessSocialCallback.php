@@ -6,6 +6,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use LogicException;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Exception\ConnectException;
@@ -13,6 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\TokenResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
@@ -140,9 +142,11 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             $this->attempts->detach(driver: $driver);
         }
 
-        $providerId = $socialiteUser->getId();
-
-        if ((! is_string($providerId) && ! is_int($providerId)) || trim((string) $providerId) === '') {
+        // A driver that names no one has signed no one in. ExternalIdentity is never built without
+        // the provider's identifier, so the rule lives there and this only answers the refusal.
+        try {
+            $identity = ExternalIdentity::fromSocialite($socialiteUser);
+        } catch (InvalidArgumentException) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 
             return null;
@@ -152,7 +156,7 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         // in exactly one place, so an API client can never be granted something a browser could not.
         $user = $this->resolver->execute(
             provider: $provider,
-            socialUser: $socialiteUser,
+            identity: $identity,
             guard: $guard,
         );
 

@@ -12,7 +12,7 @@ use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Events\UserRegistered;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
-use Laravel\Socialite\Contracts\User as SocialiteUserContract;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Actions\ResolveSocialIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
 
@@ -35,7 +35,7 @@ it('announces a provider sign-up as a registration, once, after the link exists'
     Event::fake([Registered::class, UserRegistered::class]);
     Notification::fake();
 
-    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, arrivingIdentity(), 'web');
+    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(arrivingIdentity()), 'web');
 
     expect($user)->not->toBeNull();
     Event::assertDispatchedTimes(Registered::class, 1);
@@ -52,7 +52,7 @@ it('announces nothing when an existing account signs in', function (): void {
     $existing->forceFill(['email_verified_at' => now()])->save();
     Event::fake([Registered::class, UserRegistered::class]);
 
-    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, arrivingIdentity(), 'web');
+    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(arrivingIdentity()), 'web');
 
     Event::assertNotDispatched(Registered::class);
     Event::assertNotDispatched(UserRegistered::class);
@@ -61,17 +61,17 @@ it('announces nothing when an existing account signs in', function (): void {
 it('creates the account through the application\'s own provisioner', function (): void {
     app()->bind(ProvisionSocialUserInterface::class, fn (): ProvisionSocialUserInterface => new class implements ProvisionSocialUserInterface
     {
-        public function create(SocialiteUserContract $socialUser, string $email, string $guard): Authenticatable
+        public function create(ExternalIdentity $identity, string $email, string $guard): Authenticatable
         {
             $user = new User;
-            $user->forceFill(['name' => 'Member ' . $socialUser->getId(), 'email' => $email, 'email_verified_at' => now(), 'password' => TestCredentials::password()]);
+            $user->forceFill(['name' => 'Member ' . $identity->id, 'email' => $email, 'email_verified_at' => now(), 'password' => TestCredentials::password()]);
             $user->save();
 
             return $user;
         }
     });
 
-    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, arrivingIdentity(), 'web');
+    $user = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(arrivingIdentity()), 'web');
 
     expect($user?->getAttribute('name'))->toBe('Member google-abena@example.com')
         ->and(Social::query()->where('socialable_id', $user?->getAuthIdentifier())->exists())->toBeTrue();

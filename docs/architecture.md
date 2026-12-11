@@ -38,6 +38,12 @@ the reusable Blade buttons. It can be installed independently or alongside the p
   can still be turned off.
 - **Compose, do not reimplement.** Laravel Socialite and `socialiteproviders/manager` do protocol
   work; this package owns routes, UI, identity linking, provisioning and the provider registry.
+- **The rules never see the protocol.** Socialite stops at the callbacks, which turn its user into an
+  `ExternalIdentity`. The lookup, link and sign-up contracts take that object, so an OIDC or SAML
+  sign-in can reuse them, and `tests/Architecture/ProtocolNeutralContractsTest.php` fails when a
+  contract names a Socialite type. `ExternalIdentity` lives here, not in AuthKit, because this
+  package's lookup is its only reader; a sibling package that needs it without social login is the
+  fact that would move it.
 
 ## Scope
 

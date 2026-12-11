@@ -10,6 +10,7 @@ use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Actions\ResetUserPassword;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Actions\ResolveSocialIdentity;
 
 // Someone registers in another person's address, never verifies it, and links their own GitHub
@@ -80,7 +81,7 @@ function ownersGoogleIdentity(): SocialiteUser
 it('claims an unverified account its address owner signs in to with a provider', function (): void {
     $user = preRegistered();
 
-    $signedIn = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ownersGoogleIdentity(), 'web');
+    $signedIn = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(ownersGoogleIdentity()), 'web');
 
     $fresh = $user->fresh();
     expect($signedIn?->getAuthIdentifier())->toBe($user->getKey())
@@ -93,7 +94,7 @@ it('claims an unverified account its address owner signs in to with a provider',
 it('links a provider to a verified account without removing anything', function (): void {
     $user = preRegistered(verified: true);
 
-    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ownersGoogleIdentity(), 'web');
+    app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(ownersGoogleIdentity()), 'web');
 
     expect(Social::query()->orderBy('provider_id')->pluck('provider_id')->all())->toBe(['owner-google', 'squatter-github'])
         ->and($user->fresh()->passkeys()->count())->toBe(1);
@@ -116,7 +117,7 @@ it('refuses an implicit link to a signed-in account whose address is unverified'
     Social::query()->delete();
     $this->actingAs($user);
 
-    $result = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ownersGoogleIdentity(), 'web');
+    $result = app(ResolveSocialIdentity::class)->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite(ownersGoogleIdentity()), 'web');
 
     expect($result)->toBeNull()
         ->and(Social::query()->count())->toBe(0);

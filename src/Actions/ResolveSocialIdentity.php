@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Support\Str;
-use Laravel\Socialite\AbstractUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Enums\SecurityChange;
@@ -15,6 +14,7 @@ use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Simtabi\Laranail\AuthKit\Support\UserModelResolver;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
@@ -31,11 +31,16 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         private \Illuminate\Contracts\Events\Dispatcher $events,
     ) {}
 
-    public function execute(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser, string $guard): ?Authenticatable
+    /**
+     * @param ExternalIdentity|SocialiteUser $identity a Socialite user is deprecated since 0.4 and still converted
+     */
+    public function execute(SocialIdentityProviderInterface $provider, ExternalIdentity|SocialiteUser $identity, string $guard): ?Authenticatable
     {
+        $identity = ExternalIdentity::fromLegacyInput($identity, self::class . '::execute()');
+
         $social = Social::query()
             ->where('provider', $provider->slug())
-            ->where('provider_id', $socialUser->getId())
+            ->where('provider_id', $identity->id)
             ->first();
 
         // Read the signed-in user through the guard this callback is for. `$this->auth->user()`
@@ -57,10 +62,10 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             }
 
             $social->update([
-                'token'         => $socialUser->token,
-                'refresh_token' => $socialUser->refreshToken,
-                'expires_at'    => $socialUser->expiresIn
-                    ? now()->addSeconds($socialUser->expiresIn)
+                'token'         => $identity->token,
+                'refresh_token' => $identity->refreshToken,
+                'expires_at'    => $identity->expiresIn
+                    ? now()->addSeconds($identity->expiresIn)
                     : null,
             ]);
 
@@ -87,7 +92,7 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             $this->createSocialAccount->execute(
                 authenticatable: $current,
                 provider: $provider,
-                socialUser: $socialUser,
+                identity: $identity,
             );
 
             $this->notices->send($current, SecurityChange::IDENTITY_LINKED);
@@ -95,7 +100,7 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             return $current;
         }
 
-        $email = $this->normalizedVerifiedEmail($provider, $socialUser);
+        $email = $this->normalizedVerifiedEmail($provider, $identity);
 
         if ($email !== null && ($existingUser = $this->findUserByEmail($userModel, $email)) !== null) {
             // The provider has just proved the address, which the account never did. Whoever
@@ -109,7 +114,7 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             $this->createSocialAccount->execute(
                 authenticatable: $existingUser,
                 provider: $provider,
-                socialUser: $socialUser,
+                identity: $identity,
             );
 
             $this->notices->send($existingUser, SecurityChange::IDENTITY_LINKED);
@@ -128,12 +133,12 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             return null;
         }
 
-        $user = $this->provisioner->create($socialUser, $email, $guard);
+        $user = $this->provisioner->create($identity, $email, $guard);
 
         $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
-            socialUser: $socialUser,
+            identity: $identity,
         );
 
         // A provider sign-up is a registration, so it says so as the password form does: welcome,
@@ -145,27 +150,16 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         return $user;
     }
 
-    private function normalizedVerifiedEmail(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser): ?string
+    private function normalizedVerifiedEmail(SocialIdentityProviderInterface $provider, ExternalIdentity $identity): ?string
     {
-        $email = $socialUser->getEmail();
-
-        if ($email === null || ! $this->emailIsVerified($provider, $socialUser)) {
+        // hasVerifiedEmail() is the whole question: a provider that asserts nothing answers false
+        // there whatever the claims say, whether it is a built-in enum case or one contributed by a
+        // sub-package.
+        if ($identity->email === null || ! $provider->hasVerifiedEmail($identity->claims)) {
             return null;
         }
 
-        return Str::lower($email);
-    }
-
-    private function emailIsVerified(SocialIdentityProviderInterface $provider, SocialiteUser $socialUser): bool
-    {
-        // hasVerifiedEmail() is the whole question: a provider that asserts nothing answers
-        // false there whatever the payload claims, whether it is a built-in enum case or one
-        // contributed by a sub-package.
-        $rawUser = $socialUser instanceof AbstractUser
-            ? $socialUser->getRaw()
-            : [];
-
-        return is_array($rawUser) && $provider->hasVerifiedEmail($rawUser);
+        return Str::lower($identity->email);
     }
 
     /**

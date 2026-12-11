@@ -7,6 +7,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\Package\Tools\Testing\AssertsNoStateLeak;
 use Simtabi\Laranail\AuthKit\Social\Actions\ResolveSocialIdentity;
 
@@ -22,7 +23,7 @@ it('does not reuse a resolved social identity on the next request', function ():
             'id' => $marker, 'name' => $marker, 'email' => $email,
         ]);
         $socialUser->token = TestCredentials::secret('provider');
-        $user = $resolver->execute(SocialProvider::GOOGLE, $socialUser, 'web');
+        $user = $resolver->execute(SocialProvider::GOOGLE, ExternalIdentity::fromSocialite($socialUser), 'web');
 
         expect($user)->not->toBeNull();
 

@@ -17,6 +17,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Services\GitLabSocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Services\BitbucketSocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Services\MicrosoftSocialProvider;
@@ -214,7 +215,7 @@ it('never links or provisions by a Microsoft address, whatever the payload claim
 it('signs a linked Microsoft identity in through the real driver', function (): void {
     $user = User::factory()->create();
     $raw = ['id' => 'ms-1', 'email' => null, 'name' => 'Ama'];
-    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::MICROSOFT, (new SocialiteUser)->setRaw($raw)->map($raw));
+    app(CreateSocialAccountActionInterface::class)->execute($user, SocialProvider::MICROSOFT, ExternalIdentity::fromSocialite((new SocialiteUser)->setRaw($raw)->map($raw)));
 
     $driver = workDriver('microsoft', [
         workResponse(['access_token' => TestCredentials::secret('provider')]),

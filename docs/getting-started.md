@@ -86,7 +86,8 @@ names prefixed `laranail-social.`:
    `with` parameters from the `google` config block. An unknown `{provider}` is a 404.
 2. Google returns to the callback route. It accepts POST and skips CSRF because Apple posts its
    callback; the other providers use GET.
-3. The callback reads the Socialite user and runs `ResolveSocialIdentity`: an existing link is reused,
+3. The callback turns the Socialite user into an `ExternalIdentity` and runs `ResolveSocialIdentity`:
+   an existing link is reused,
    a verified email matching a local account is linked, and a verified email with no account
    provisions a new verified user. Anything else fails. The full rules are in
    [social login](social-login.md#identity-resolution-and-account-linking-safety).

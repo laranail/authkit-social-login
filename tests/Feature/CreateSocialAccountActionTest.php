@@ -7,6 +7,7 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Actions\CreateSocialAccountAction;
 
 it(description: 'creates a social account with morph', closure: function (): void {
@@ -29,7 +30,7 @@ it(description: 'creates a social account with morph', closure: function (): voi
     $social = $action->execute(
         authenticatable: $user,
         provider: SocialProvider::GOOGLE,
-        socialUser: $socialiteUser,
+        identity: ExternalIdentity::fromSocialite($socialiteUser),
     );
 
     expect(value: $social)->toBeInstanceOf(class: Social::class)
@@ -58,7 +59,7 @@ it(description: 'morph relationship returns parent model', closure: function ():
     $social = $action->execute(
         authenticatable: $user,
         provider: SocialProvider::GOOGLE,
-        socialUser: $socialiteUser,
+        identity: ExternalIdentity::fromSocialite($socialiteUser),
     );
 
     expect(value: $social->socialable->id)->toBe($user->id);
@@ -80,7 +81,7 @@ it(description: 'stores encrypted tokens', closure: function (): void {
     $social = $action->execute(
         authenticatable: $user,
         provider: SocialProvider::GOOGLE,
-        socialUser: $socialiteUser,
+        identity: ExternalIdentity::fromSocialite($socialiteUser),
     );
 
     // Reload from DB to check encrypted values
@@ -105,7 +106,7 @@ it(description: 'handles null expires_at', closure: function (): void {
     $social = $action->execute(
         authenticatable: $user,
         provider: SocialProvider::GOOGLE,
-        socialUser: $socialiteUser,
+        identity: ExternalIdentity::fromSocialite($socialiteUser),
     );
 
     expect(value: $social->expires_at)->toBeNull();
