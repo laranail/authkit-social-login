@@ -15,6 +15,7 @@ use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+use InvalidArgumentException;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
@@ -48,9 +49,11 @@ class SocialCallbackAction implements SocialCallbackActionInterface
             return AuthResult::failed();
         }
 
-        $providerId = $socialiteUser->getId();
-
-        if ((! is_string($providerId) && ! is_int($providerId)) || trim((string) $providerId) === '') {
+        // A driver that names no one has signed no one in. ExternalIdentity is never built without
+        // the provider's identifier, so the rule lives there and this only answers the refusal.
+        try {
+            $identity = ExternalIdentity::fromSocialite($socialiteUser);
+        } catch (InvalidArgumentException) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'web'));
 
             return AuthResult::failed();
@@ -58,7 +61,7 @@ class SocialCallbackAction implements SocialCallbackActionInterface
 
         $user = $this->resolver->execute(
             provider: $provider,
-            identity: ExternalIdentity::fromSocialite($socialiteUser),
+            identity: $identity,
             guard: $guard,
         );
 

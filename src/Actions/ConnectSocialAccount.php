@@ -21,6 +21,7 @@ use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ConnectSocialAccountInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\CreateSocialAccountActionInterface;
+use InvalidArgumentException;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
 
@@ -109,15 +110,17 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
-        $providerId = $socialUser->getId();
-
-        if ((! is_string($providerId) && ! is_int($providerId)) || trim((string) $providerId) === '') {
+        // A driver that names no one has signed no one in. ExternalIdentity is never built without
+        // the provider's identifier, so the rule lives there and this only answers the refusal.
+        try {
+            $identity = ExternalIdentity::fromSocialite($socialUser);
+        } catch (InvalidArgumentException) {
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
         $existing = Social::query()
             ->where('provider', $provider->slug())
-            ->where('provider_id', $socialUser->getId())
+            ->where('provider_id', $identity->id)
             ->first();
 
         // The owner lookup lives here because this package owns the table; the rule about what
@@ -132,7 +135,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         $social = $this->createSocialAccount->execute(
             authenticatable: $user,
             provider: $provider,
-            identity: ExternalIdentity::fromSocialite($socialUser),
+            identity: $identity,
         );
 
         $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_LINKED);

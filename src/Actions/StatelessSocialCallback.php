@@ -19,6 +19,7 @@ use Simtabi\Laranail\AuthKit\Social\Exceptions\SecondFactorRequired;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialCallbackInput;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
+use InvalidArgumentException;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\StatelessSocialCallbackInterface;
 use Simtabi\Laranail\AuthKit\Social\Exceptions\SocialProviderUnavailableException;
@@ -141,9 +142,11 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
             $this->attempts->detach(driver: $driver);
         }
 
-        $providerId = $socialiteUser->getId();
-
-        if ((! is_string($providerId) && ! is_int($providerId)) || trim((string) $providerId) === '') {
+        // A driver that names no one has signed no one in. ExternalIdentity is never built without
+        // the provider's identifier, so the rule lives there and this only answers the refusal.
+        try {
+            $identity = ExternalIdentity::fromSocialite($socialiteUser);
+        } catch (InvalidArgumentException) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\SocialAuthenticationFailed($provider->slug(), $guard, 'api'));
 
             return null;
@@ -153,7 +156,7 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
         // in exactly one place, so an API client can never be granted something a browser could not.
         $user = $this->resolver->execute(
             provider: $provider,
-            identity: ExternalIdentity::fromSocialite($socialiteUser),
+            identity: $identity,
             guard: $guard,
         );
 

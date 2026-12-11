@@ -199,6 +199,28 @@ it('rejects provider responses without an identity', function (string $provider)
     expect(Social::query()->count())->toBe(0)->and(User::query()->count())->toBe(0);
 })->with(['github', 'facebook']);
 
+it('rejects a browser callback whose provider names no one', function (?string $id): void {
+    Socialite::fake('github', providerIdentity(id: $id));
+
+    $this->get('/auth/social/github/callback?code=authorization-code&state=valid-state')
+        ->assertRedirect('/login')->assertSessionHasErrors('email');
+
+    $this->assertGuest();
+    expect(Social::query()->count())->toBe(0)->and(User::query()->count())->toBe(0);
+})->with(['missing' => null, 'empty' => '', 'blank' => '  ']);
+
+it('refuses to connect a provider that names no one', function (?string $id): void {
+    $user = User::factory()->create();
+    Socialite::fake('github', providerIdentity(id: $id));
+
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get('/auth/social/github/connect')->assertRedirect();
+    $this->withCookie(config('session.cookie'), session()->getId())->get('/auth/social/github/connect/callback')
+        ->assertRedirect()->assertSessionHasErrors('provider');
+
+    $this->assertAuthenticatedAs($user);
+    expect(Social::query()->count())->toBe(0);
+})->with(['missing' => null, 'empty' => '', 'blank' => '  ']);
+
 it('handles a rejected explicit-link exchange without changing the signed-in account', function (): void {
     $user = User::factory()->create();
     realProviderDriver('facebook', [providerResponse(['error' => 'access_denied'], 400)]);
