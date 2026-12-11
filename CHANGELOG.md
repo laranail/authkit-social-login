@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed -- a long provider token no longer fails the sign-in
+
+- `socials.token` and `socials.refresh_token` were `string(4000)`, but they hold the `encrypted`
+  cast's payload, about 1.8 times the token plus 175 characters. A token over 2,143 characters, such
+  as a Microsoft Entra access token carrying group claims, was refused by MySQL in strict mode and by
+  PostgreSQL, failing the sign-in; SQLite stored it. A new migration,
+  `2026_12_11_000000_widen_socials_token_columns`, makes both columns `text`. Its rollback refuses
+  while a stored value is longer than 4,000 characters. See [upgrading](docs/upgrading.md).
+
 ### Added -- an identity that does not depend on Socialite
 
 - `ExternalIdentity`: the person a provider says signed in, with the provider's identifier (never

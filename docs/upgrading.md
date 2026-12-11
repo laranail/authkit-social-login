@@ -1,6 +1,6 @@
 # Upgrading
 
-## 0.3.0 to the next release: the sign-in seams take an ExternalIdentity
+## 0.3.0 to the next release: ExternalIdentity seams and wider token columns
 
 - **`ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and
   `ProvisionSocialUserInterface::create()` take an `ExternalIdentity` where they took a Socialite
@@ -17,6 +17,19 @@
   one in 0.5. A call that names the argument `socialUser:` must rename it `identity:`.
 - **A blank address, name, nickname or avatar from a provider now reads as missing.** An empty
   address no longer reaches the lookup as an address.
+- **Publish and run the new migration.** `2026_12_11_000000_widen_socials_token_columns` makes
+  `socials.token` and `socials.refresh_token` `text`, so an encrypted token longer than 4,000
+  characters fits. Migrations are publish-only, so an existing application publishes them again;
+  files it already has are left alone:
+
+  ```bash
+  php artisan vendor:publish --tag=laranail::authkit-social-login-migrations
+  php artisan migrate
+  ```
+
+  On MySQL and MariaDB, changing `varchar` to `text` copies the `socials` table under a lock, so a
+  large table wants a quiet window. PostgreSQL changes the type in place, and SQLite rebuilds the
+  table. Rolling the migration back refuses while any stored token is longer than 4,000 characters.
 
 ## 0.2.1 to 0.3.0: provider sign-up follows the registration policy
 
