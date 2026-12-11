@@ -44,7 +44,8 @@
         "pestphp/pest-plugin-laravel": "^4.0"
     },
     "conflict": {
-        "lcobucci/jwt": "<4.2"
+        "lcobucci/jwt": "<4.2",
+        "lcobucci/clock": "<3.0"
     },
     "autoload": {
         "psr-4": {
@@ -66,7 +67,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.3.x-dev"
+            "dev-main": "0.4.x-dev"
         }
     },
     "repositories": [

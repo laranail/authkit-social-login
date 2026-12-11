@@ -1,6 +1,6 @@
 # Upgrading
 
-## 0.3.0 to the next release: ExternalIdentity seams and wider token columns
+## 0.3.0 to 0.4.0: ExternalIdentity seams and wider token columns
 
 - **`ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and
   `ProvisionSocialUserInterface::create()` take an `ExternalIdentity` where they took a Socialite

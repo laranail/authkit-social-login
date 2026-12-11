@@ -7,14 +7,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed -- a long provider token no longer fails the sign-in
-
-- `socials.token` and `socials.refresh_token` were `string(4000)`, but they hold the `encrypted`
-  cast's payload, about 1.8 times the token plus 175 characters. A token over 2,143 characters, such
-  as a Microsoft Entra access token carrying group claims, was refused by MySQL in strict mode and by
-  PostgreSQL, failing the sign-in; SQLite stored it. A new migration,
-  `2026_12_11_000000_widen_socials_token_columns`, makes both columns `text`. Its rollback refuses
-  while a stored value is longer than 4,000 characters. See [upgrading](docs/upgrading.md).
+## [0.4.0] - 2026-12-11
 
 ### Added -- an identity that does not depend on Socialite
 
@@ -40,6 +33,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Passing a Socialite user to `ResolveSocialIdentity::execute()`, `CreateSocialAccountAction::execute()`
   or `ProvisionSocialUser::create()`. It is converted and still works, with an `E_USER_DEPRECATED`
   notice naming the method; it stops being accepted in 0.5.
+
+### Fixed -- Apple sign-in on the lowest allowed dependencies
+
+- `lcobucci/clock` below 3.0 is now refused. `socialiteproviders/apple` permits `lcobucci/clock ^2.0`
+  beside `lcobucci/jwt ^5.0`, but jwt 5's `LooseValidAt` takes a `Psr\Clock\ClockInterface`, which
+  clock 2's `SystemClock` does not implement: every Apple identity-token check failed with a
+  `TypeError`. clock 3's `Lcobucci\Clock\Clock` extends the PSR interface, so it satisfies both jwt
+  majors. An install that resolves the newest versions was never affected.
+
+### Fixed -- a long provider token no longer fails the sign-in
+
+- `socials.token` and `socials.refresh_token` were `string(4000)`, but they hold the `encrypted`
+  cast's payload, about 1.8 times the token plus 175 characters. A token over 2,143 characters, such
+  as a Microsoft Entra access token carrying group claims, was refused by MySQL in strict mode and by
+  PostgreSQL, failing the sign-in; SQLite stored it. A new migration,
+  `2026_12_11_000000_widen_socials_token_columns`, makes both columns `text`. Its rollback refuses
+  while a stored value is longer than 4,000 characters. See [upgrading](docs/upgrading.md).
 
 ## [0.3.0] - 2026-12-10
 
@@ -593,7 +603,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/laranail/authkit-social-login/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/laranail/authkit-social-login/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/laranail/authkit-social-login/compare/v0.1.0...v0.1.1
