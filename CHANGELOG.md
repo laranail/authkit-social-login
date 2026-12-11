@@ -34,6 +34,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   or `ProvisionSocialUser::create()`. It is converted and still works, with an `E_USER_DEPRECATED`
   notice naming the method; it stops being accepted in 0.5.
 
+### Fixed -- Apple sign-in on the lowest allowed dependencies
+
+- `lcobucci/clock` below 3.0 is now refused. `socialiteproviders/apple` permits `lcobucci/clock ^2.0`
+  beside `lcobucci/jwt ^5.0`, but jwt 5's `LooseValidAt` takes a `Psr\Clock\ClockInterface`, which
+  clock 2's `SystemClock` does not implement: every Apple identity-token check failed with a
+  `TypeError`. clock 3's `Lcobucci\Clock\Clock` extends the PSR interface, so it satisfies both jwt
+  majors. An install that resolves the newest versions was never affected.
+
 ### Fixed -- a long provider token no longer fails the sign-in
 
 - `socials.token` and `socials.refresh_token` were `string(4000)`, but they hold the `encrypted`
