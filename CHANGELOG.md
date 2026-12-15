@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-15
+
 ### Changed -- `laravel/framework` floor raised to 13.46
 
 - `laravel/framework` now requires `^13.46`. Releases from 13.0.0 to 13.45.x are named by security
@@ -609,7 +611,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/laranail/authkit-social-login/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/laranail/authkit-social-login/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/laranail/authkit-social-login/compare/v0.2.0...v0.2.1
