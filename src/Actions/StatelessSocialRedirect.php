@@ -7,6 +7,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 use LogicException;
 use Illuminate\Http\Request;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\StatelessSocialRedirectResult;
@@ -38,18 +39,21 @@ class StatelessSocialRedirect implements StatelessSocialRedirectInterface
     {
         $driver = clone $this->socialite->driver($provider->driver());
 
-        // The same scopes and parameters the browser leg sends, `hd` and `prompt` included.
-        \Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions::apply($driver, $provider->slug());
-
         if (! ApiSignInAttempts::required()) {
             if (method_exists($driver, 'stateless')) {
                 $driver = $driver->stateless();
             }
 
+            // The same scopes and parameters the browser leg sends, `hd` and `prompt` included.
+            // Applied after stateless() in case a custom driver's stateless() returns another object.
+            ProviderOptions::apply($driver, $provider->slug());
+
             return new StatelessSocialRedirectResult(
                 url: $driver->redirect()->getTargetUrl(),
             );
         }
+
+        ProviderOptions::apply($driver, $provider->slug());
 
         $session = $this->attempts->attach(driver: $driver, request: new Request);
 

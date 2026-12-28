@@ -380,6 +380,90 @@ it('asks the provider for the configured scopes and parameters on the API too', 
         ->and($query['prompt'])->toBe('select_account');
 });
 
+it('applies provider options to the API redirect by provider slug rather than driver key', function (): void {
+    config()->set('services.linkedin-openid', [
+        'client_id'     => 'client-id',
+        'client_secret' => TestCredentials::secret('client'),
+        'redirect'      => 'app.example://social/linkedin',
+    ]);
+    config()->set('laranail.authkit-social-login.linkedin.scopes', ['openid', 'profile', 'email', 'w_member_social']);
+    config()->set('laranail.authkit-social-login.linkedin.with', ['prompt' => 'consent']);
+
+    $query = urlQuery(beginApiSignIn('linkedin')['url']);
+
+    expect($query['scope'])->toContain('w_member_social')
+        ->and($query['prompt'])->toBe('consent');
+});
+
+it('applies configured scopes and parameters before the API callback resolves the user', function (bool $bound): void {
+    config()->set('laranail.authkit-social-login.api.binding.required', $bound);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com', 'prompt' => 'select_account']);
+    $seen = new ArrayObject;
+    Socialite::extend('google', fn (): Laravel\Socialite\Two\GoogleProvider => new class(request(), 'client-id', TestCredentials::secret('client'), 'https://app.test/auth/social/google/callback', $seen) extends Laravel\Socialite\Two\GoogleProvider
+    {
+        public function __construct(Request $request, string $clientId, string $clientSecret, string $redirectUrl, private ArrayObject $seen)
+        {
+            parent::__construct($request, $clientId, $clientSecret, $redirectUrl);
+        }
+
+        public function user()
+        {
+            $this->seen->exchangeArray(['scopes' => $this->getScopes(), 'parameters' => $this->parameters]);
+
+            throw new Laravel\Socialite\Two\InvalidStateException;
+        }
+    });
+    $attempt = $bound ? apiSignInAttempt('google') : [];
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code', ...$attempt])->assertStatus(422);
+
+    $seen = $seen->getArrayCopy();
+    expect($seen['scopes'])->toContain('https://www.googleapis.com/auth/calendar.readonly')
+        ->and($seen['parameters'])->toMatchArray(['hd' => 'example.com', 'prompt' => 'select_account']);
+})->with(['binding required' => true, 'binding off' => false]);
+
+it('keeps configured options when stateless() returns a fresh driver in both API legs', function (): void {
+    config()->set('laranail.authkit-social-login.api.binding.required', false);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com']);
+    $seen = new ArrayObject;
+    Socialite::extend('google', fn (): Laravel\Socialite\Two\GoogleProvider => new class(request(), 'client-id', TestCredentials::secret('client'), 'https://app.test/auth/social/google/callback', $seen) extends Laravel\Socialite\Two\GoogleProvider
+    {
+        public function __construct(Request $request, string $clientId, string $clientSecret, string $redirectUrl, private ArrayObject $seen)
+        {
+            parent::__construct($request, $clientId, $clientSecret, $redirectUrl);
+        }
+
+        public function stateless()
+        {
+            $fresh = clone $this;
+            $fresh->stateless = true;
+            $fresh->scopes = [];
+            $fresh->parameters = [];
+
+            return $fresh;
+        }
+
+        public function user()
+        {
+            $this->seen->exchangeArray(['scopes' => $this->getScopes(), 'parameters' => $this->parameters]);
+
+            throw new Laravel\Socialite\Two\InvalidStateException;
+        }
+    });
+
+    $query = urlQuery(beginApiSignIn()['url']);
+    expect($query['scope'])->toContain('https://www.googleapis.com/auth/calendar.readonly')
+        ->and($query['hd'])->toBe('example.com');
+
+    $this->postJson('/api/auth/social/google/callback', ['code' => 'provider-code'])->assertStatus(422);
+
+    $seen = $seen->getArrayCopy();
+    expect($seen['scopes'])->toContain('https://www.googleapis.com/auth/calendar.readonly')
+        ->and($seen['parameters'])->toMatchArray(['hd' => 'example.com']);
+});
+
 it('leaves the driver Socialite shares untouched when it starts an API sign-in', function (): void {
     // The redirect leg works on a copy. Before 2026-12 it set scopes, PKCE and a session-bearing
     // request on the driver Socialite caches for the whole process, and had to put the request back.
