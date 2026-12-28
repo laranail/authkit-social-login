@@ -25,7 +25,7 @@ concurrency:
 # family tests is one edit instead of fifty.
 jobs:
   pest:
-    uses: laranail/.github/.github/workflows/tests.yml@main
+    uses: laranail/.github/.github/workflows/tests.yml@b70dcd814ad948a26213c8db3df6d6260079f381 # main
     with:
       # Pin nothing: resolve whatever composer.json allows. The shared workflow
       # still defaults laravel-versions to ["13.*"], which runs
@@ -52,7 +52,7 @@ jobs:
       # @credential-literal-exempt: a secrets expression GitHub resolves at run time, not a literal
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up PHP 8.6
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -121,7 +121,7 @@ jobs:
       # @credential-literal-exempt: a secrets expression GitHub resolves at run time, not a literal
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
