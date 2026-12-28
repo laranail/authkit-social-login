@@ -14,10 +14,14 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
+use Simtabi\Laranail\AuthKit\Enums\IdentityLinkFailure;
+use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
+use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
+use Simtabi\Laranail\AuthKit\Contracts\AccountLockoutInterface;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityLinkingInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConnectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
@@ -49,20 +53,51 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         private CreateSocialAccountActionInterface $createSocialAccount,
         private \Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface $providers,
         private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
+        private AccountLockoutInterface $lockout,
     ) {}
 
     public function start(Request $request, Authenticatable $user, string $guard, string $callbackUrl): SocialConnectResult
     {
         $provider = $this->resolveProvider(request: $request);
 
-        // Issued before the redirect, so a refusal -- no recent credential -- happens here rather
-        // than after the user has been round the provider and back.
-        $token = $this->linking->issueIntent(
-            request: $request,
-            user: $user,
-            guard: $guard,
-            provider: $provider->slug(),
-        );
+        // A password in the query string is never a credential this endpoint accepts. Drop it
+        // before linking reads request input so only the POST body (or a fresh session
+        // confirmation) can satisfy the recent-auth rule; a query value cannot be replayed from
+        // URLs, proxy logs, history or referrers.
+        $request->query->remove('password');
+
+        $passwordSupplied = $this->bodyPassword($request) !== '';
+
+        // Checked before issueIntent so a locked account is refused even if its session is fresh,
+        // and a refusal is never charged as another password failure.
+        $this->lockout->assertUnlocked($user, $guard);
+
+        try {
+            // Issued before the redirect, so a refusal -- no recent credential -- happens here
+            // rather than after the user has been round the provider and back.
+            $token = $this->linking->issueIntent(
+                request: $request,
+                user: $user,
+                guard: $guard,
+                provider: $provider->slug(),
+            );
+        } catch (IdentityLinkException $exception) {
+            // Only a wrong password is a failed reauthentication attempt. An unverified address
+            // refuses before the password is checked, and a missing credential is not a guess.
+            if ($passwordSupplied
+                && $exception->failure === IdentityLinkFailure::RecentAuthenticationRequired
+                && ! EmailVerification::pending($user)) {
+                $retryAfter = $this->lockout->recordFailure($user, $guard);
+
+                if ($retryAfter > 0) {
+                    throw $this->lockout->lockedException($retryAfter);
+                }
+            }
+
+            throw $exception;
+        }
+
+        $this->lockout->recordSuccess($user, $guard);
 
         if ($request->hasSession()) {
             $request->session()->put(self::SESSION_KEY, $token);
@@ -141,6 +176,20 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         $this->notices->send($user, \Simtabi\Laranail\AuthKit\Enums\SecurityChange::IDENTITY_LINKED);
 
         return $social;
+    }
+
+    /**
+     * The password from the request payload, never from the query string.
+     *
+     * Form posts carry it in Symfony's request bag; JSON clients in the JSON bag. Reading only
+     * those is what keeps a `?password=` credential out of the recent-auth check.
+     */
+    private function bodyPassword(Request $request): string
+    {
+        $source = $request->isJson() ? $request->json() : $request->request;
+        $password = $source->get('password', '');
+
+        return is_string($password) ? $password : '';
     }
 
     /**

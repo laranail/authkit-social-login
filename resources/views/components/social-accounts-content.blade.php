@@ -44,12 +44,16 @@
                                 @if ($provider['connected'])
                                     <span class="inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700">{{ __('laranail/authkit-social-login::messages.connected') }}</span>
                                 @else
-                                    {{-- Connecting is its own endpoint behind `auth`, never the guest sign-in route: reaching
-                                         it is how intent is declared. It asks for a confirmed password before redirecting. --}}
-                                    <a href="{{ route(\Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes::currentMount()['name'] . 'social.connect', ['provider' => $provider['slug']]) }}"
-                                       class="inline-flex items-center justify-center rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
-                                        {{ __('laranail/authkit-social-login::messages.connect') }}
-                                    </a>
+                                    {{-- Connecting is its own POST endpoint behind `auth`, never the guest sign-in
+                                         route: reaching it is how intent is declared. It is CSRF-protected and asks
+                                         for a recently confirmed credential before redirecting. --}}
+                                    <form method="POST" action="{{ route(\Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes::currentMount()['name'] . 'social.connect', ['provider' => $provider['slug']]) }}">
+                                        @csrf
+                                        <button type="submit"
+                                                class="inline-flex items-center justify-center rounded-md border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600">
+                                            {{ __('laranail/authkit-social-login::messages.connect') }}
+                                        </button>
+                                    </form>
                                 @endif
                             </li>
                         @endforeach
