@@ -7,7 +7,11 @@ use Workbench\App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
+use Simtabi\Laranail\AuthKit\Contracts\ChosenPasswordsInterface;
+use Simtabi\Laranail\Password\Providers\PasswordServiceProvider;
 use Simtabi\Laranail\AuthKit\Social\Services\SocialAccountService;
+use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\UnlinkSocialAccountInterface;
 
 function linkProvider(User $user, string $provider, string $id = 'pid'): Social
@@ -92,17 +96,23 @@ it('lists only the requesting user’s linked providers', function (): void {
         ->toBe(['mine']);
 });
 
-function withChosenPasswordColumn(): void
+/**
+ * laranail/password keeps the fact AuthKit reads, one state row per account. Its provider is
+ * registered here rather than in the test case, so the tests without it still cover an application
+ * that never installed it.
+ */
+function withPasswordStates(): void
 {
-    (require dirname(__DIR__, 2) . '/vendor/laranail/authkit/database/migrations/password-change/2026_12_10_000100_add_password_set_at_to_users_table.php')->up();
+    app()->register(PasswordServiceProvider::class);
+    (require dirname(__DIR__, 2) . '/vendor/laranail/password/database/migrations/2026_12_14_000100_create_laranail_password_states_table.php')->up();
 }
 
 it('lets the last provider go once the holder has chosen a password, per account', function (): void {
-    withChosenPasswordColumn();
+    withPasswordStates();
 
     $chose = User::query()->create(['name' => 'Adjoa', 'email' => 'adjoa@example.com', 'password' => Hash::make(Str::random(32))]);
-    $chose->forceFill(['password_set_at' => now()])->save();
-    $provisioned = User::query()->create(['name' => 'Kwesi', 'email' => 'kwesi@example.com', 'password' => Hash::make(Str::random(32))]);
+    app(ChosenPasswordsInterface::class)->record($chose);
+    $provisioned = app(ProvisionSocialUserInterface::class)->create(new ExternalIdentity(id: 'g-kwesi', name: 'Kwesi'), 'kwesi@example.com', 'web');
 
     foreach ([$chose, $provisioned] as $user) {
         Social::query()->create(['socialable_type' => $user::class, 'socialable_id' => $user->getKey(), 'provider' => 'google', 'provider_id' => 'g-' . $user->getKey()]);
@@ -115,10 +125,10 @@ it('lets the last provider go once the holder has chosen a password, per account
 });
 
 it('ignores the deprecated switch once each account can answer for itself', function (): void {
-    withChosenPasswordColumn();
+    withPasswordStates();
     config()->set('laranail.authkit-social-login.unlink.trust_password_column', true);
 
-    $provisioned = User::query()->create(['name' => 'Kwesi', 'email' => 'kwesi@example.com', 'password' => Hash::make(Str::random(32))]);
+    $provisioned = app(ProvisionSocialUserInterface::class)->create(new ExternalIdentity(id: 'g-kwesi', name: 'Kwesi'), 'kwesi@example.com', 'web');
     Social::query()->create(['socialable_type' => $provisioned::class, 'socialable_id' => $provisioned->getKey(), 'provider' => 'google', 'provider_id' => 'g-kwesi']);
 
     // The random password provisioning wrote is not one the holder chose, whatever the switch says.

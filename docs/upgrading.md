@@ -1,5 +1,25 @@
 # Upgrading
 
+## 0.4.x to the next release: AuthKit `^0.6`
+
+Needs `laranail/authkit` `^0.6` (was `^0.3`). Read AuthKit's upgrading guide for every release in
+between first.
+
+- Add `{"type": "vcs", "url": "https://github.com/laranail/otp.git"}` to your `repositories`, and run
+  `php artisan migrate`.
+- **The `password_set_at` column is no longer read.** AuthKit keeps that fact in
+  [laranail/password](https://github.com/laranail/password). Install it and move the column's
+  values across as AuthKit's guide shows, or nobody can remove their last linked provider.
+- **Turn `unlink.trust_password_column` off.** An application that had the column ignored the
+  switch; without recorded state the switch is read again, and it would let a provider-created
+  account remove its only way to sign in.
+- A subclass of `ProvisionSocialUser` that overrides the constructor passes on a new second
+  parameter, `ChosenPasswordsInterface $chosenPasswords`. A replacement for
+  `ProvisionSocialUserInterface` calls `ChosenPasswordsInterface::forget()` for each account it
+  creates.
+- AuthKit 0.6 holds API tokens to their abilities. Tokens issued after a social sign-in over the API
+  carry `laranail.authkit.tokens.abilities`, so check that list in a published config.
+
 ## 0.4.x to the next release: connecting a provider is a POST
 
 - **`GET /{prefix}/social/{provider}/connect` is gone; the route is `POST`, CSRF-protected and
