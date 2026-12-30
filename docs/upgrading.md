@@ -1,5 +1,24 @@
 # Upgrading
 
+## 0.4.x to the next release: connecting a provider is a POST
+
+- **`GET /{prefix}/social/{provider}/connect` is gone; the route is `POST`, CSRF-protected and
+  limited to five starts a minute per account.** The route name is unchanged. Replace any link to it,
+  including one in a published copy of the social accounts view, with a form:
+
+  ```blade
+  <form method="POST" action="{{ route('laranail-social.social.connect', ['provider' => 'google']) }}">
+      @csrf
+      <button type="submit">Connect</button>
+  </form>
+  ```
+
+- **Send the password in the request body.** A `?password=` query parameter is ignored, as is a
+  value that is not a string.
+- **Failed passwords count toward AuthKit's account lockout**, and a locked account receives 429.
+- **A subclass of `ConnectSocialAccount` that overrides the constructor** passes on two new last
+  parameters, `AccountLockoutInterface $lockout` and the config `Repository $config`.
+
 ## 0.3.0 to 0.4.0: ExternalIdentity seams and wider token columns
 
 - **`ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and

@@ -16,8 +16,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   confirmation); a `password` query parameter is ignored, keeping credentials out of URLs, logs and
   browser history.
 - Failed reauthentication passwords on connect start are recorded through AuthKit's
-  `AccountLockoutInterface`, successful starts clear failures, and a locked account is refused
-  before the password is checked. An unverified-address refusal is not counted as a password failure.
+  `AccountLockoutInterface`, a start that proved the password clears them, and a locked account is
+  refused even with a confirmed session. A start that rode on an earlier confirmation clears
+  nothing. An unverified-address refusal is not counted as a password failure.
+- A `password` that is not a string (a JSON number, boolean or list) is ignored rather than cast and
+  checked, which would have escaped the lockout count.
+- CSRF is checked on the start route when the request has a session, so a token client on a
+  sessionless mount is not answered with a 500.
+- **Breaking:** a `GET` to the start route now answers 405. A published or hand-written Connect link
+  must become a `POST` form with `@csrf`. `ConnectSocialAccount` takes `AccountLockoutInterface` and
+  the config `Repository` as two new constructor parameters. See
+  [Upgrading](docs/upgrading.md).
 
 ### Fixed -- API social sign-in honours configured provider scopes and parameters
 

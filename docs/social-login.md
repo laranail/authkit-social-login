@@ -307,6 +307,9 @@ A token client posts the password in the request body; query-string passwords ar
 
 ### Token-authenticated clients
 
+The start route checks CSRF on a request that has a session and not on one without, so a token
+client needs no CSRF token unless its mount starts a session.
+
 A client with no session gets the attempt token back from the start call and hands it in on the
 callback as `link_token`, because there is no session to park it in. Everything else is identical.
 

@@ -139,9 +139,10 @@ class SocialServiceProvider extends PackageServiceProvider
      * Strict per-account throttle for starting a deliberate connect.
      *
      * The connect start endpoint asks for a password confirmation, so it must not become an
-     * unlimited password oracle for a stolen session. Keyed on the signed-in account (falling
-     * back to the client address only when there is no user), with its own counter so it cannot
-     * collide with the package's other routes or Laravel's per-IP `throttle` budgets.
+     * unlimited password oracle for a stolen session. Keyed on the signed-in account's class and
+     * identifier (falling back to the client address only when there is no user), so two guards'
+     * accounts with the same id do not share a budget, with its own counter so it cannot collide
+     * with the package's other routes or Laravel's per-IP `throttle` budgets.
      */
     private function registerConnectRateLimiter(): void
     {
@@ -150,7 +151,9 @@ class SocialServiceProvider extends PackageServiceProvider
         $limiter->for(
             SocialWebRoutes::CONNECT_THROTTLE,
             static fn (\Illuminate\Http\Request $request): \Illuminate\Cache\RateLimiting\Limit => \Illuminate\Cache\RateLimiting\Limit::perMinute(5)
-                ->by(SocialWebRoutes::CONNECT_THROTTLE . ':' . ($request->user()?->getAuthIdentifier() ?? $request->ip())),
+                ->by(SocialWebRoutes::CONNECT_THROTTLE . ':' . ($request->user() instanceof \Illuminate\Contracts\Auth\Authenticatable
+                    ? $request->user()::class . ':' . $request->user()->getAuthIdentifier()
+                    : $request->ip())),
         );
     }
 

@@ -124,7 +124,10 @@ final class SocialWebRoutes
                 // would let the recent-auth password land in URLs, logs and browser history.
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                 Route::post('/social/{provider}/connect', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController::class, 'start'])
-                    ->middleware(['throttle:' . self::CONNECT_THROTTLE, $csrfMiddleware])
+                    ->middleware([
+                        'throttle:' . self::CONNECT_THROTTLE,
+                        \Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists::class . ':' . $csrfMiddleware,
+                    ])
                     ->name('social.connect');
 
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.

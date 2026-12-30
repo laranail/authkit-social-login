@@ -20,7 +20,9 @@ use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
 use Simtabi\Laranail\AuthKit\Contracts\AccountLockoutInterface;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Simtabi\Laranail\AuthKit\Social\Actions\ConnectSocialAccount;
+use Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists;
 
 function connectIdentity(string $id = '123456789'): SocialiteUser
 {
@@ -288,7 +290,7 @@ it('exposes connect start only as a CSRF-protected POST route behind a named thr
 
     $middleware = app('router')->gatherRouteMiddleware($route);
     $csrf = [
-        Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class,
+        PreventRequestForgery::class,
         Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
         Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
     ];
@@ -447,6 +449,90 @@ it('does not charge an unverified-address refusal to the password lockout', func
 
     expect($lockout->retryAfter($user, 'web'))->toBe(0)
         ->and(session('auth.password_confirmed_at'))->toBeNull();
+});
+
+it('counts a password that is not a string toward account lockout', function (mixed $guess): void {
+    config()->set('laranail.authkit.lockout.max_attempts', 1);
+    config()->set('laranail.authkit.lockout.duration_minutes', null);
+    Socialite::fake('google', connectIdentity());
+    $user = User::factory()->create();
+
+    $response = $this->actingAs($user)->postJson('/auth/social/google/connect', ['password' => $guess]);
+
+    // AuthKit casts the input to a string before checking it, so a number or a boolean used to be
+    // checked as a password while the lockout never heard of it. Neither is read at all now.
+    $response->assertStatus(422);
+    expect(app(AccountLockoutInterface::class)->retryAfter($user, 'web'))->toBe(0)
+        ->and(session('auth.password_confirmed_at'))->toBeNull();
+})->with(['a number' => [12345678], 'a boolean' => [true], 'a list' => [['guess']]]);
+
+it('does not accept a numeric password sent as a JSON number', function (): void {
+    Socialite::fake('google', connectIdentity());
+    $digits = (string) random_int(10_000_000, 99_999_999);
+    $user = User::factory()->create(['password' => $digits]);
+
+    $this->actingAs($user)
+        ->postJson('/auth/social/google/connect', ['password' => (int) $digits])
+        ->assertStatus(422);
+
+    expect(session(ConnectSocialAccount::SESSION_KEY))->toBeNull();
+});
+
+it('keeps lockout failures when a start rode on an earlier session confirmation', function (): void {
+    config()->set('laranail.authkit.lockout.max_attempts', 2);
+    config()->set('laranail.authkit.lockout.duration_minutes', null);
+    Socialite::fake('google', connectIdentity());
+    $user = User::factory()->create();
+    $lockout = app(AccountLockoutInterface::class);
+    $lockout->recordFailure($user, 'web');
+
+    // No password is checked here, so nothing has earned a reset of the count. The body password is
+    // deliberately wrong: with a confirmed session, linking never looks at it.
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->post('/auth/social/google/connect', ['password' => TestCredentials::password('wrong')])
+        ->assertRedirect('https://socialite.fake/google/authorize');
+
+    $lockout->recordFailure($user, 'web');
+
+    expect($lockout->retryAfter($user, 'web'))->toBe(AccountLockoutInterface::UNTIL_RESET);
+});
+
+it('gives two kinds of account with the same key their own connect throttle', function (): void {
+    $limiter = app(Illuminate\Cache\RateLimiter::class)->limiter(SocialWebRoutes::CONNECT_THROTTLE);
+    $keyFor = function (object $account) use ($limiter): string {
+        $request = Request::create('/auth/social/google/connect', 'POST');
+        $request->setUserResolver(fn (): object => $account);
+
+        return $limiter($request)->key;
+    };
+
+    expect($keyFor((new User)->forceFill(['id' => 1])))
+        ->not->toBe($keyFor((new VerifyingUser)->forceFill(['id' => 1])));
+});
+
+it('checks CSRF when there is a session, and lets a sessionless token client through', function (): void {
+    // Laravel skips the check under test, so the middleware it delegates to is made to run it.
+    app()->instance(PreventRequestForgery::class, new class(app(), app('encrypter')) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+    $middleware = app(VerifyCsrfWhenSessionExists::class);
+    $next = static fn (): Illuminate\Http\Response => response('passed');
+
+    $sessionless = Request::create('/auth/social/google/connect', 'POST');
+    expect($middleware->handle($sessionless, $next, PreventRequestForgery::class)->getContent())->toBe('passed');
+
+    $browser = connectRequest(connectSession());
+    expect(fn (): mixed => $middleware->handle($browser, $next, PreventRequestForgery::class))
+        ->toThrow(Illuminate\Session\TokenMismatchException::class);
+
+    $route = app('router')->getRoutes()->getByName('laranail-social.social.connect');
+    expect($route->gatherMiddleware())
+        ->toContain(VerifyCsrfWhenSessionExists::class . ':' . PreventRequestForgery::class);
 });
 
 it('renders a CSRF-protected POST form for connecting a provider', function (): void {

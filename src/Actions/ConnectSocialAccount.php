@@ -10,6 +10,7 @@ use InvalidArgumentException;
 use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\ServerException;
 use GuzzleHttp\Exception\ConnectException;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -54,6 +55,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         private \Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface $providers,
         private \Simtabi\Laranail\AuthKit\Contracts\SecurityNoticesInterface $notices,
         private AccountLockoutInterface $lockout,
+        private Repository $config,
     ) {}
 
     public function start(Request $request, Authenticatable $user, string $guard, string $callbackUrl): SocialConnectResult
@@ -66,7 +68,10 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         // URLs, proxy logs, history or referrers.
         $request->query->remove('password');
 
+        // Read before linking, which stamps a new confirmation when it accepts a password. Only a
+        // start that has no confirmation to ride on has its password checked.
         $passwordSupplied = $this->bodyPassword($request) !== '';
+        $passwordWillBeChecked = $passwordSupplied && ! $this->sessionConfirmed($request);
 
         // Checked before issueIntent so a locked account is refused even if its session is fresh,
         // and a refusal is never charged as another password failure.
@@ -97,7 +102,11 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
             throw $exception;
         }
 
-        $this->lockout->recordSuccess($user, $guard);
+        // Clearing the count without a password proof would let a confirmed session wipe the failures
+        // of somebody guessing the same account's password elsewhere.
+        if ($passwordWillBeChecked) {
+            $this->lockout->recordSuccess($user, $guard);
+        }
 
         if ($request->hasSession()) {
             $request->session()->put(self::SESSION_KEY, $token);
@@ -182,14 +191,34 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
      * The password from the request payload, never from the query string.
      *
      * Form posts carry it in Symfony's request bag; JSON clients in the JSON bag. Reading only
-     * those is what keeps a `?password=` credential out of the recent-auth check.
+     * those is what keeps a `?password=` credential out of the recent-auth check. A value that is
+     * not a string is dropped: linking casts what it finds, so a JSON number would be checked as a
+     * password without ever being counted here.
      */
     private function bodyPassword(Request $request): string
     {
         $source = $request->isJson() ? $request->json() : $request->request;
-        $password = $source->get('password', '');
+        $password = $source->all()['password'] ?? '';
 
-        return is_string($password) ? $password : '';
+        if (! is_string($password)) {
+            $source->remove('password');
+
+            return '';
+        }
+
+        return $password;
+    }
+
+    /** The same freshness rule linking applies to Laravel's own `password.confirm` stamp. */
+    private function sessionConfirmed(Request $request): bool
+    {
+        if (! $request->hasSession()) {
+            return false;
+        }
+
+        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
+
+        return $confirmedAt > 0 && (time() - $confirmedAt) < (int) $this->config->get('auth.password_timeout', 10800);
     }
 
     /**
