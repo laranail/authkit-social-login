@@ -278,12 +278,18 @@ That flow now ships here, as its own pair of routes behind `auth`:
 
 | Route | Name | What it does |
 |---|---|---|
-| `GET /{prefix}/social/{provider}/connect` | `…social.connect` | Refuses without a recently confirmed credential, issues a single-use attempt, redirects to the provider |
+| `POST /{prefix}/social/{provider}/connect` | `…social.connect` | CSRF-protected and throttled; refuses without a recently confirmed credential, issues a single-use attempt, redirects to the provider |
 | `GET\|POST /{prefix}/social/{provider}/connect/callback` | `…social.connect.callback` | Spends the attempt, refuses an identity owned by another account, writes the link |
 
 Intent is declared by reaching those endpoints. It is never inferred from being signed in while
 reaching the guest sign-in pair, which is the distinction the old behaviour collapsed. The Social
-Accounts page offers a **Connect** button for every configured provider that is not yet linked.
+Accounts page offers a **Connect** button for every configured provider that is not yet linked;
+it submits a CSRF-protected POST form. The start route is throttled per account, and a repeated
+wrong reauthentication password counts toward AuthKit's `AccountLockoutInterface`.
+
+A credential is accepted only from the POST body (or from a fresh session confirmation), never
+from the query string. A `?password=` parameter is ignored, so passwords stay out of URLs, logs
+and browser history.
 
 The connect callback is a **different endpoint** from the sign-in callback, so it is a different
 `redirect_uri`. The package pins it on both legs — the provider records it on the authorize call
@@ -297,8 +303,12 @@ validation error on the accounts page, carrying a reason from AuthKit's closed
 Put Laravel's `password.confirm` middleware on the connect route if you would rather an
 unconfirmed user be sent to the confirmation page than shown the refusal; the service enforces the
 same requirement either way, which is what covers token clients that have no session to redirect.
+A token client posts the password in the request body; query-string passwords are not read.
 
 ### Token-authenticated clients
+
+The start route checks CSRF on a request that has a session and not on one without, so a token
+client needs no CSRF token unless its mount starts a session.
 
 A client with no session gets the attempt token back from the start call and hands it in on the
 callback as `link_token`, because there is no session to park it in. Everything else is identical.
@@ -331,6 +341,9 @@ The client opens the URL in a system browser or web view, the provider redirects
 registered for the app — a custom URL scheme for native, a page in the SPA — and the client posts the
 `code` and `state` it received there, with the `binding` from the first response. The redirect URI
 must match this package's `redirect` config, because the provider checks it again during the exchange.
+Like the browser flow, the API redirect applies the provider block's configured `scopes` and `with`
+parameters, including Google's `hd` domain hint and `prompt`, and both API legs resolve the driver by
+provider slug.
 
 ```http
 GET /api/auth/social/google/redirect

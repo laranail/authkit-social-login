@@ -40,8 +40,9 @@ function noticeIdentity(string $id = 'notice-google', string $email = 'kofi@exam
 
 function noticeRequest(Store $session, string $leg): Request
 {
-    $request = Request::create(uri: "/auth/social/google/{$leg}", method: 'GET');
-    $request->setRouteResolver(fn () => (new Route('GET', "/auth/social/{provider}/{$leg}", []))->bind($request));
+    $method = $leg === 'connect' ? 'POST' : 'GET';
+    $request = Request::create(uri: "/auth/social/google/{$leg}", method: $method);
+    $request->setRouteResolver(fn () => (new Route($method, "/auth/social/{provider}/{$leg}", []))->bind($request));
     $request->route()->setParameter('provider', 'google');
     $request->setLaravelSession($session);
 

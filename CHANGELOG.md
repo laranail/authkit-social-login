@@ -7,6 +7,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security -- social connect start is POST-only, throttled and lockout-aware
+
+- `POST /{prefix}/social/{provider}/connect` replaces the GET start route. It is CSRF-protected and
+  throttled per account through the named `laranail-social-connect` limiter. The Social Accounts
+  page's **Connect** control now submits a CSRF-protected POST form.
+- The reauthentication password is accepted only from the POST body (or a fresh session
+  confirmation); a `password` query parameter is ignored, keeping credentials out of URLs, logs and
+  browser history.
+- Failed reauthentication passwords on connect start are recorded through AuthKit's
+  `AccountLockoutInterface`, a start that proved the password clears them, and a locked account is
+  refused even with a confirmed session. A start that rode on an earlier confirmation clears
+  nothing. An unverified-address refusal is not counted as a password failure.
+- A `password` that is not a string (a JSON number, boolean or list) is ignored rather than cast and
+  checked, which would have escaped the lockout count.
+- CSRF is checked on the start route when the request has a session, so a token client on a
+  sessionless mount is not answered with a 500.
+- **Breaking:** a `GET` to the start route now answers 405. A published or hand-written Connect link
+  must become a `POST` form with `@csrf`. `ConnectSocialAccount` takes `AccountLockoutInterface` and
+  the config `Repository` as two new constructor parameters. See
+  [Upgrading](docs/upgrading.md).
+
+### Fixed -- API social sign-in honours configured provider scopes and parameters
+
+- The API redirect and callback now apply each provider's configured `scopes` and `with`
+  parameters through the same helper as the browser flow, so Google's `hd` Workspace restriction,
+  custom scopes and similar parameters reach API sign-ins too. Driver options are resolved by the
+  provider slug, so LinkedIn and Slack use their own config blocks, and are applied after any
+  `stateless()` replacement driver.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed -- `laravel/framework` floor raised to 13.46

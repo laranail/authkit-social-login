@@ -42,8 +42,10 @@ settings on the deployed HTTPS domain. Never log authorization codes, secrets or
 ## Linking or unlinking is refused
 
 Confirm the current password before starting a deliberate connect flow; its attempt is single-use,
-short-lived and tied to the original account/authentication context. An identity owned by another
-account cannot transfer. Last-provider unlinking is restricted. See [Connected accounts](connected-accounts.md).
+short-lived and tied to the original account/authentication context. Send the password in the POST
+body (the connect start route is POST-only and CSRF-protected); a query-string password is ignored.
+Repeated wrong passwords count toward AuthKit account lockout. An identity owned by another account
+cannot transfer. Last-provider unlinking is restricted. See [Connected accounts](connected-accounts.md).
 
 ## The socials table is missing
 
