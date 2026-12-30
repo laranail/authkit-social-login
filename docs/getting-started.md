@@ -79,6 +79,8 @@ names prefixed `laranail-social.`:
 |---|---|---|---|
 | `GET` | `/auth/social/{provider}` | `laranail-social.social.redirect` | `guest:web` |
 | `GET`, `POST` | `/auth/social/{provider}/callback` | `laranail-social.social.callback` | `guest:web`, CSRF excluded |
+| `POST` | `/auth/social/{provider}/connect` | `laranail-social.social.connect` | `auth:web`, CSRF, throttled |
+| `GET`, `POST` | `/auth/social/{provider}/connect/callback` | `laranail-social.social.connect.callback` | `auth:web`, CSRF excluded |
 | `GET` | `/auth/user/social-accounts` | `laranail-social.user-social-accounts.index` | `auth:web` |
 | `DELETE` | `/auth/user/social-accounts/{provider}` | `laranail-social.user-social-accounts.destroy` | `auth:web` |
 
