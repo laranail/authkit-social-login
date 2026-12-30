@@ -14,8 +14,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
-use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityLinkingInterface;
@@ -186,17 +186,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
             ));
         }
 
-        $settings = SocialConfig::get($slug, []);
-
-        if (is_array($settings)) {
-            if (! empty($settings['scopes']) && is_array($settings['scopes']) && method_exists($driver, 'scopes')) {
-                $driver->scopes($settings['scopes']);
-            }
-
-            if (! empty($settings['with']) && is_array($settings['with']) && method_exists($driver, 'with')) {
-                $driver->with($settings['with']);
-            }
-        }
+        ProviderOptions::apply($driver, $slug);
 
         return $driver;
     }

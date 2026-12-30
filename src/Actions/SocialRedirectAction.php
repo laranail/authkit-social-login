@@ -6,6 +6,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Http\Request;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialRedirectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialRedirectActionInterface;
@@ -28,7 +29,7 @@ class SocialRedirectAction implements SocialRedirectActionInterface
         // Scopes and optional parameters were configurable and ignored: nothing read them, so the
         // only scopes in effect were the driver's defaults. `with` is what carries Google's `hd`
         // domain restriction and `prompt=select_account`, neither of which was reachable before.
-        \Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions::apply($driver, $provider->slug());
+        ProviderOptions::apply($driver, $provider->slug());
 
         return new SocialRedirectResult(
             url: $driver->redirect()->getTargetUrl(),

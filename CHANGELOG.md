@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed -- API social sign-in honours configured provider scopes and parameters
+
+- The API redirect and callback now apply each provider's configured `scopes` and `with`
+  parameters through the same helper as the browser flow, so Google's `hd` Workspace restriction,
+  custom scopes and similar parameters reach API sign-ins too. Driver options are resolved by the
+  provider slug, so LinkedIn and Slack use their own config blocks, and are applied after any
+  `stateless()` replacement driver.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed -- `laravel/framework` floor raised to 13.46

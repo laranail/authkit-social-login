@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Validator;
 use Simtabi\Laranail\Enumerator\Rules\EnumValue;
 use Simtabi\Laranail\AuthKit\Support\IdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
+use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 use Simtabi\Laranail\AuthKit\Social\Actions\SocialRedirectAction;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
@@ -31,6 +32,39 @@ it(description: 'returns redirect url for google', closure: function (): void {
     $result = $action->execute(request: redirectRequest('google'));
 
     expect(value: $result->url)->toBeString()->not->toBeEmpty();
+});
+
+it('sends configured scopes and with parameters on the web redirect', function (): void {
+    config()->set('services.google', [
+        'client_id'     => 'client-id',
+        'client_secret' => TestCredentials::secret('client'),
+        'redirect'      => 'https://app.test/auth/social/google/callback',
+    ]);
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com', 'prompt' => 'select_account']);
+
+    $response = $this->get('/auth/social/google')->assertRedirect();
+    parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    expect($query['scope'])->toContain('https://www.googleapis.com/auth/calendar.readonly')
+        ->and($query['hd'])->toBe('example.com')
+        ->and($query['prompt'])->toBe('select_account');
+});
+
+it('reads provider options by provider slug rather than Socialite driver key', function (): void {
+    config()->set('services.linkedin-openid', [
+        'client_id'     => 'client-id',
+        'client_secret' => TestCredentials::secret('client'),
+        'redirect'      => 'https://app.test/auth/social/linkedin/callback',
+    ]);
+    config()->set('laranail.authkit-social-login.linkedin.scopes', ['openid', 'profile', 'email', 'w_member_social']);
+    config()->set('laranail.authkit-social-login.linkedin.with', ['prompt' => 'consent']);
+
+    $response = $this->get('/auth/social/linkedin')->assertRedirect();
+    parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    expect($query['scope'])->toContain('w_member_social')
+        ->and($query['prompt'])->toBe('consent');
 });
 
 it(description: 'returns redirect url for apple', closure: function (): void {

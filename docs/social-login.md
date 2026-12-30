@@ -331,6 +331,9 @@ The client opens the URL in a system browser or web view, the provider redirects
 registered for the app — a custom URL scheme for native, a page in the SPA — and the client posts the
 `code` and `state` it received there, with the `binding` from the first response. The redirect URI
 must match this package's `redirect` config, because the provider checks it again during the exchange.
+Like the browser flow, the API redirect applies the provider block's configured `scopes` and `with`
+parameters, including Google's `hd` domain hint and `prompt`, and both API legs resolve the driver by
+provider slug.
 
 ```http
 GET /api/auth/social/google/redirect

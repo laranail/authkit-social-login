@@ -97,6 +97,36 @@ it('returns failed when socialite user has no email', function (): void {
     expect($result->isPassed())->toBeFalse();
 });
 
+it('applies configured scopes and parameters before resolving the web callback user', function (): void {
+    config()->set('laranail.authkit-social-login.google.scopes', ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.readonly']);
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.com']);
+    $seen = new ArrayObject;
+    Socialite::extend('google', fn (): Laravel\Socialite\Two\GoogleProvider => new class(request(), 'client-id', TestCredentials::secret('client'), 'https://app.test/auth/social/google/callback', $seen) extends Laravel\Socialite\Two\GoogleProvider
+    {
+        public function __construct(Request $request, string $clientId, string $clientSecret, string $redirectUrl, private ArrayObject $seen)
+        {
+            parent::__construct($request, $clientId, $clientSecret, $redirectUrl);
+        }
+
+        public function user()
+        {
+            $this->seen->exchangeArray(['scopes' => $this->getScopes(), 'parameters' => $this->parameters]);
+
+            throw new Laravel\Socialite\Two\InvalidStateException;
+        }
+    });
+
+    $result = app(SocialCallbackAction::class)->execute(
+        request: callbackRequest('google'),
+        guard: 'web',
+    );
+
+    $seen = $seen->getArrayCopy();
+    expect($result->isPassed())->toBeFalse()
+        ->and($seen['scopes'])->toContain('https://www.googleapis.com/auth/calendar.readonly')
+        ->and($seen['parameters'])->toMatchArray(['hd' => 'example.com']);
+});
+
 it(description: 'raises a 404 rather than a 500 for an unknown provider slug', closure: function (): void {
     $action = app(abstract: SocialCallbackAction::class);
 
