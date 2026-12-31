@@ -11,16 +11,20 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Support\UserModelResolver;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
+use Simtabi\Laranail\AuthKit\Contracts\ChosenPasswordsInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface;
 
 /**
  * The default provisioning: the user model of the guard's provider, with the provider's name and
  * verified address, and a random password nobody knows. The account has no password of its own
- * until its holder chooses one, which AuthKit's `password_set_at` records.
+ * until its holder chooses one; AuthKit records which it is, when laranail/password is installed.
  */
 class ProvisionSocialUser implements ProvisionSocialUserInterface
 {
-    public function __construct(private Hasher $hasher) {}
+    public function __construct(
+        private Hasher $hasher,
+        private ChosenPasswordsInterface $chosenPasswords,
+    ) {}
 
     /**
      * @param ExternalIdentity|SocialiteUser $identity a Socialite user is deprecated since 0.4 and still converted
@@ -39,6 +43,8 @@ class ProvisionSocialUser implements ProvisionSocialUserInterface
             'password'          => $this->hasher->make(Str::random(32)),
         ]);
         $user->save();
+        // Recorded as generated, so the account is known to have no password its holder can type.
+        $this->chosenPasswords->forget($user);
 
         return $user;
     }

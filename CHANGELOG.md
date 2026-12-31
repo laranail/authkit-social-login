@@ -7,6 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed -- requires `laranail/authkit ^0.6`
+
+- **Breaking:** `laranail/authkit` is required at `^0.6` (was `^0.3`), and the repositories block
+  lists `laranail/otp`, which AuthKit requires.
+- **Breaking:** whether an account chose its password comes from `laranail/password`, now suggested.
+  The `password_set_at` column is no longer read. `ProvisionSocialUser` records a provider-created
+  account's password as generated, and takes `ChosenPasswordsInterface` as a second constructor
+  parameter. Without that record, `unlink.trust_password_column` would have let such an account
+  remove its only way to sign in. See [Upgrading](docs/upgrading.md).
+
 ### Security -- social connect start is POST-only, throttled and lockout-aware
 
 - `POST /{prefix}/social/{provider}/connect` replaces the GET start route. It is CSRF-protected and

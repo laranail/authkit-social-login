@@ -21,6 +21,7 @@ application's `composer.json`:
     {"type": "vcs", "url": "https://github.com/laranail/console.git"},
     {"type": "vcs", "url": "https://github.com/laranail/enumerator.git"},
     {"type": "vcs", "url": "https://github.com/laranail/package-tools.git"},
+    {"type": "vcs", "url": "https://github.com/laranail/otp.git"},
     {"type": "composer", "url": "https://repo.packagist.org", "exclude": ["laranail/*"]},
     {"packagist.org": false}
 ]

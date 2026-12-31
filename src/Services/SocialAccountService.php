@@ -59,7 +59,7 @@ class SocialAccountService
         }
 
         // The last provider may go only if the holder can still sign in with a password they chose.
-        // AuthKit's `password_set_at` answers that per account. A provider-created account holds a
+        // AuthKit answers that per account, from laranail/password's state. A provider-created account holds a
         // random password nobody knows, so the password column alone cannot.
         $chosen = $this->chosenPasswords->chosen($user);
 
@@ -67,7 +67,7 @@ class SocialAccountService
             return $chosen;
         }
 
-        // The column is not installed. Fall back to the old global switch, deprecated: it trusted any
+        // Nothing records it for this account. Fall back to the old global switch, deprecated: it trusted any
         // non-empty password, including the random one provisioning wrote. Remove in 1.0.
         return (bool) SocialConfig::get('unlink.trust_password_column', false)
             && $this->hasPassword($user);
