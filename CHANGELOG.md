@@ -9,7 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.6.0] - 2027-01-05
 
-Needs `laranail/authkit` `^0.7`.
+**Breaking:** `laranail/authkit` `^0.7` is required; 0.6 is no longer supported.
 
 ### Security
 

@@ -2,7 +2,7 @@
 
 ## 0.5.x to 0.6.0: security fixes
 
-Needs `laranail/authkit` `^0.7`. Read AuthKit's upgrading guide first.
+**Breaking:** needs `laranail/authkit` `^0.7`; 0.6 is no longer supported. Read AuthKit's upgrading guide first.
 
 - **`google.with.hd` is enforced.** A Google account without a matching `hd` claim is refused,
   including one already linked. `*` admits any Workspace account. Remove `hd` if you meant it as a
