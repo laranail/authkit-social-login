@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A preset mount with its own `domain` serves its social routes on that host only. A provider returns
+  to the one `redirect` in `config/services.php`, so give it as a path (`/auth/social/google/callback`)
+  or register each host's callback with the provider.
+
 ## [0.6.0] - 2027-01-05
 
 **Breaking:** `laranail/authkit` `^0.7` is required; 0.6 is no longer supported.
