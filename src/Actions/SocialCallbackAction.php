@@ -14,6 +14,7 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\AuthResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
+use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
@@ -42,6 +43,7 @@ class SocialCallbackAction implements SocialCallbackActionInterface
         }
         $driver = $this->socialite->driver($provider->driver());
         ProviderOptions::apply($driver, $provider->slug());
+        WebPkce::apply($driver, $provider->slug(), $request);
 
         try {
             $socialiteUser = $driver->user();

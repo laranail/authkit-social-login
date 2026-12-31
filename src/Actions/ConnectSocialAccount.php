@@ -20,6 +20,7 @@ use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Simtabi\Laranail\AuthKit\Social\Support\HostedDomain;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
+use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
 use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
@@ -114,6 +115,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         }
 
         $driver = $this->configure($this->socialite->driver($provider->driver()), $provider->slug(), $callbackUrl);
+        WebPkce::apply($driver, $provider->slug(), $request);
 
         return new SocialConnectResult(
             url: $driver->redirect()->getTargetUrl(),
@@ -145,6 +147,8 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
 
         if ($stateless && method_exists($driver, 'stateless')) {
             $driver = $driver->stateless();
+        } else {
+            WebPkce::apply($driver, $provider->slug(), $request);
         }
 
         try {

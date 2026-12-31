@@ -163,6 +163,9 @@ return [
 
         // Browser sign-in redirects and callbacks allowed per address each minute.
         'throttle_per_minute' => 60,
+
+        // Providers asked for PKCE (S256) on the browser sign-in and connect flows.
+        'pkce' => ['google', 'github', 'x'],
     ],
 
     'providers' => ['google'],
