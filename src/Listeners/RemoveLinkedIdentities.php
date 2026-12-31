@@ -6,6 +6,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Listeners;
 
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Events\AccountClaimed;
+use Simtabi\Laranail\AuthKit\Events\AccountDeleting;
 
 /**
  * Removes every provider linked to an account when the owner of its address claims it.
@@ -18,10 +19,14 @@ use Simtabi\Laranail\AuthKit\Events\AccountClaimed;
  *
  * No `IdentityUnlinked` is dispatched per row: that event, and the notice it would send, describe
  * a choice the account's owner made, and this is not one.
+ *
+ * It also answers `AccountDeleting`, so a deleted account keeps no identity and no provider token,
+ * and a later account given the same key inherits no way in. An account deleted without AuthKit's
+ * `DeleteUserInterface` raises no such event; remove its rows where you delete it.
  */
 final class RemoveLinkedIdentities
 {
-    public function handle(AccountClaimed $event): void
+    public function handle(AccountClaimed|AccountDeleting $event): void
     {
         Social::query()
             ->where('socialable_type', $event->userType)

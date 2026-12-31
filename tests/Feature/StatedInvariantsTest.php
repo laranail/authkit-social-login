@@ -75,8 +75,8 @@ it('refuses a driver whose redirectUrl() stops returning a Socialite provider', 
     $session->start();
     $session->put('auth.password_confirmed_at', time());
 
-    $request = Request::create('/auth/social/google/connect');
-    $request->setRouteResolver(fn () => (new Route('GET', '/auth/social/{provider}/connect', []))->bind($request));
+    $request = Request::create('/auth/social/google/connect', 'POST');
+    $request->setRouteResolver(fn () => (new Route('POST', '/auth/social/{provider}/connect', []))->bind($request));
     $request->route()->setParameter('provider', 'google');
     $request->setLaravelSession($session);
 

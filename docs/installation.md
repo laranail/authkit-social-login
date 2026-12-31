@@ -4,7 +4,7 @@ Add the repositories block, require the package, then configure the providers yo
 
 ## Requirements
 
-PHP `^8.5`, Laravel `^13.0`, and `laranail/authkit` on the same application.
+PHP `^8.5`, Laravel `^13.0`, and `laranail/authkit` `^0.6` on the same application.
 
 ## The repositories block
 
@@ -20,14 +20,15 @@ this package:
     {"type": "vcs", "url": "https://github.com/laranail/console.git"},
     {"type": "vcs", "url": "https://github.com/laranail/enumerator.git"},
     {"type": "vcs", "url": "https://github.com/laranail/package-tools.git"},
+    {"type": "vcs", "url": "https://github.com/laranail/otp.git"},
     {"type": "composer", "url": "https://repo.packagist.org", "exclude": ["laranail/*"]},
     {"packagist.org": false}
 ]
 ```
 
-The five `vcs` entries include this package and the full `laranail/*` closure of this package's `require` block: it
-requires `authkit`, `console`, `enumerator` and `package-tools` directly, and `authkit` requires
-only `package-tools`, which requires no other `laranail/*` package. The last two lines replace the
+The six `vcs` entries include this package and the full `laranail/*` closure of this package's `require` block: it
+requires `authkit`, `console`, `enumerator` and `package-tools` directly, and `authkit` also requires
+`otp`. The last two lines replace the
 default Packagist repository with one that excludes `laranail/*`, so a stale Packagist copy under
 the same name can never win over the git source. Every other dependency, Socialite included, still
 resolves from Packagist.

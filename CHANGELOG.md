@@ -7,6 +7,84 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- A Socialite driver that had resolved somebody answered the next callback with that person, without
+  checking `state`. In a long-running worker such as Octane, that signed the next caller into the
+  previous account. A driver that resolved somebody, or holds the request just handled, is now
+  dropped after each request.
+- **Guard isolation.** A callback on one guard could return an account of another guard's model,
+  which a session guard then loaded as its own account with the same key. A callback now refuses an
+  account its guard does not load, and provisions none the guard could not load.
+- A JSON browser callback returned the account's details when a second factor was still owed. It now
+  answers 202 `mfa_required` without them.
+- Google's `with.hd` restriction was only sent to Google, so any Google account could sign in. The
+  `hd` claim is now checked on every sign-in and connect. **Breaking** for an application that relied
+  on `hd` as a hint only.
+- A provider's verified address is linked to an account only when the stored address is the same
+  apart from letter case, not merely equal under the database's collation.
+- Linked identities, and their provider tokens, are removed when AuthKit deletes the account.
+- `Social::toArray()` and `toJson()` no longer include `token` and `refresh_token`. **Breaking** for
+  code that read them from the serialised form.
+- A first provider sign-in on a guard other than the primary one created an account there. It now
+  does only when the guard is listed in `registration.guards`, or its authkit-preset mount has
+  `registration => true`. **Breaking** for an application that relied on it.
+- A verified address linked the provider even while the account owed a second factor, or could not
+  sign in. No link is written then. **Breaking:** an account with a second factor is no longer linked
+  by address; its holder connects the provider once signed in.
+- A model without `MustVerifyEmail` was linked by address even when its `email_verified_at` showed
+  the address was never proved. It is now refused, unless `linking.trust_unverified_accounts` is on.
+  **Breaking** for an application that never fills that column.
+- A JSON browser callback for a disabled account returned its details. It now answers 422.
+- The browser sign-in redirect and callback are limited to 60 requests a minute per address
+  (`web.throttle_per_minute`).
+- Two unlinks at once could remove an account's last two providers. The check and the delete now run
+  in one transaction behind a lock on the account.
+- Removing a provider from an account with a chosen password asks for that password, unless the
+  session confirmed it recently. **Breaking** for a published view or client that sends none.
+- The browser sign-in and connect flows use PKCE (`web.pkce`: Google, GitHub and X).
+
+## [0.5.0] - 2026-12-30
+
+### Changed -- requires `laranail/authkit ^0.6`
+
+- **Breaking:** `laranail/authkit` is required at `^0.6` (was `^0.3`), and the repositories block
+  lists `laranail/otp`, which AuthKit requires.
+- **Breaking:** whether an account chose its password comes from `laranail/password`, now suggested.
+  The `password_set_at` column is no longer read. `ProvisionSocialUser` records a provider-created
+  account's password as generated, and takes `ChosenPasswordsInterface` as a second constructor
+  parameter. Without that record, `unlink.trust_password_column` would have let such an account
+  remove its only way to sign in. See [Upgrading](docs/upgrading.md).
+
+### Security -- social connect start is POST-only, throttled and lockout-aware
+
+- `POST /{prefix}/social/{provider}/connect` replaces the GET start route. It is CSRF-protected and
+  throttled per account through the named `laranail-social-connect` limiter. The Social Accounts
+  page's **Connect** control now submits a CSRF-protected POST form.
+- The reauthentication password is accepted only from the POST body (or a fresh session
+  confirmation); a `password` query parameter is ignored, keeping credentials out of URLs, logs and
+  browser history.
+- Failed reauthentication passwords on connect start are recorded through AuthKit's
+  `AccountLockoutInterface`, a start that proved the password clears them, and a locked account is
+  refused even with a confirmed session. A start that rode on an earlier confirmation clears
+  nothing. An unverified-address refusal is not counted as a password failure.
+- A `password` that is not a string (a JSON number, boolean or list) is ignored rather than cast and
+  checked, which would have escaped the lockout count.
+- CSRF is checked on the start route when the request has a session, so a token client on a
+  sessionless mount is not answered with a 500.
+- **Breaking:** a `GET` to the start route now answers 405. A published or hand-written Connect link
+  must become a `POST` form with `@csrf`. `ConnectSocialAccount` takes `AccountLockoutInterface` and
+  the config `Repository` as two new constructor parameters. See
+  [Upgrading](docs/upgrading.md).
+
+### Fixed -- API social sign-in honours configured provider scopes and parameters
+
+- The API redirect and callback now apply each provider's configured `scopes` and `with`
+  parameters through the same helper as the browser flow, so Google's `hd` Workspace restriction,
+  custom scopes and similar parameters reach API sign-ins too. Driver options are resolved by the
+  provider slug, so LinkedIn and Slack use their own config blocks, and are applied after any
+  `stateless()` replacement driver.
+
 ## [0.4.1] - 2026-12-15
 
 ### Changed -- `laravel/framework` floor raised to 13.46
@@ -611,7 +689,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and model with encrypted tokens, browser and API callback flows sharing one resolution path, and
   the `laranail::authkit-social-login.install` command.
 
-[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/laranail/authkit-social-login/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/laranail/authkit-social-login/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/laranail/authkit-social-login/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/laranail/authkit-social-login/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/laranail/authkit-social-login/compare/v0.2.1...v0.3.0

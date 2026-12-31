@@ -147,7 +147,7 @@ it('never trusts Facebook account verification as email verification', function 
 it('explicitly connects Facebook then signs in through the linked provider ID without an email', function (): void {
     $user = User::factory()->create();
     Socialite::fake('facebook', providerIdentity(email: null));
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get('/auth/social/facebook/connect')->assertRedirect();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->post('/auth/social/facebook/connect')->assertRedirect();
     $this->withCookie(config('session.cookie'), session()->getId())->get('/auth/social/facebook/connect/callback')->assertRedirect()->assertSessionHas('status', 'social-account-connected');
     $this->assertDatabaseHas('socials', ['provider' => 'facebook', 'provider_id' => '12345', 'socialable_id' => $user->id]);
     auth()->logout();
@@ -213,7 +213,7 @@ it('refuses to connect a provider that names no one', function (?string $id): vo
     $user = User::factory()->create();
     Socialite::fake('github', providerIdentity(id: $id));
 
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get('/auth/social/github/connect')->assertRedirect();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->post('/auth/social/github/connect')->assertRedirect();
     $this->withCookie(config('session.cookie'), session()->getId())->get('/auth/social/github/connect/callback')
         ->assertRedirect()->assertSessionHasErrors('provider');
 
@@ -224,7 +224,7 @@ it('refuses to connect a provider that names no one', function (?string $id): vo
 it('handles a rejected explicit-link exchange without changing the signed-in account', function (): void {
     $user = User::factory()->create();
     realProviderDriver('facebook', [providerResponse(['error' => 'access_denied'], 400)]);
-    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->get('/auth/social/facebook/connect')->assertRedirect();
+    $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])->post('/auth/social/facebook/connect')->assertRedirect();
     $this->withCookie(config('session.cookie'), session()->getId())->get('/auth/social/facebook/connect/callback')->assertRedirect()->assertSessionHasErrors('provider');
     $this->assertAuthenticatedAs($user);
     expect(Social::query()->count())->toBe(0);

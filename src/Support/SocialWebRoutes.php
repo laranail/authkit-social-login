@@ -9,6 +9,12 @@ use Simtabi\Laranail\AuthKit\Support\AuthKit;
 
 final class SocialWebRoutes
 {
+    /** Named limiter registered by the service provider for starting a deliberate connect. */
+    public const string CONNECT_THROTTLE = 'laranail-social-connect';
+
+    /** Named limiter shared by the browser sign-in redirect and callback, per address. */
+    public const string SIGN_IN_THROTTLE = 'laranail-social-sign-in';
+
     /** @return array{guard: string, prefix: string, name: string, primary?: bool} */
     public static function currentMount(): array
     {
@@ -102,7 +108,7 @@ final class SocialWebRoutes
         // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
         Route::name($name)->group(function () use ($guard, $prefix, $middleware, $csrfMiddleware): void {
             // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-            Route::prefix($prefix)->middleware([...$middleware, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
+            Route::prefix($prefix)->middleware([...$middleware, 'throttle:' . self::SIGN_IN_THROTTLE, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                 Route::get('/social/{provider}', \Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController::class)
                     ->name('social.redirect');
@@ -117,8 +123,14 @@ final class SocialWebRoutes
             Route::prefix($prefix)->middleware([...$middleware, 'auth:' . $guard])->group(function () use ($csrfMiddleware): void {
                 // Connecting is declared by reaching these endpoints, which sit behind `auth`,
                 // rather than inferred from being signed in while reaching the guest sign-in pair.
+                // A state-changing start is POST-only, CSRF-protected and strictly throttled: a GET
+                // would let the recent-auth password land in URLs, logs and browser history.
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::get('/social/{provider}/connect', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController::class, 'start'])
+                Route::post('/social/{provider}/connect', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController::class, 'start'])
+                    ->middleware([
+                        'throttle:' . self::CONNECT_THROTTLE,
+                        \Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists::class . ':' . $csrfMiddleware,
+                    ])
                     ->name('social.connect');
 
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
@@ -132,6 +144,7 @@ final class SocialWebRoutes
 
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                 Route::delete('/user/social-accounts/{provider}', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController::class, 'destroy'])
+                    ->middleware(\Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink::class)
                     ->name('user-social-accounts.destroy');
             });
         });

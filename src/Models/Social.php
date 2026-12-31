@@ -37,6 +37,14 @@ class Social extends Model
         'expires_at',
     ];
 
+    /**
+     * The tokens are decrypted when read, so without this `toArray()` and `toJson()` -- an API
+     * resource, a log context, a user serialised with its identities -- would carry them in the clear.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['token', 'refresh_token'];
+
     public static function newFactory(): SocialFactory
     {
         return new SocialFactory;

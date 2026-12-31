@@ -14,6 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\TokenResult;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Services\ApiSignInAttempts;
 use Simtabi\Laranail\AuthKit\Contracts\IssueTokenForUserInterface;
@@ -127,6 +128,10 @@ class StatelessSocialCallback implements StatelessSocialCallbackInterface
 
             $this->giveRequest(driver: $driver, request: $request, provider: $provider->slug());
         }
+
+        // Applied to the resolved driver, after any stateless() that returned another object, and
+        // before user() because some drivers read their scopes while building the identity.
+        ProviderOptions::apply($driver, $provider->slug());
 
         try {
             $socialiteUser = $driver->user();

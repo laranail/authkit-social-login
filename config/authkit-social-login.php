@@ -98,13 +98,27 @@ return [
 
     'linking' => [
         'implicit_on_callback' => (bool) env(key: 'AUTHKIT_SOCIAL_IMPLICIT_LINKING', default: false),
+
+        // A model without MustVerifyEmail whose `email_verified_at` is empty is not linked by
+        // address: whoever registered it never proved it. Set true only if nobody can register in
+        // an address they do not hold.
+        'trust_unverified_accounts' => false,
+    ],
+
+    /*
+     * A first provider sign-in creates an account on the primary guard (`laranail.authkit.guard`)
+     * only. List the other guards that may, such as ['partner']. An authkit-preset mount with
+     * `registration => true` counts too.
+     */
+    'registration' => [
+        'guards' => [],
     ],
 
     'unlink' => [
         /*
-         * @deprecated since the release after 0.2.1, removed in 1.0. Read only while the users table
-         * has no `password_set_at` (AuthKit's password-change migrations): with it, each account says
-         * whether its password was chosen, and this switch is ignored. Publish that migration instead.
+         * @deprecated since the release after 0.2.1, removed in 1.0. Read only for an account with no
+         * recorded password origin: with laranail/password installed, AuthKit records whether each
+         * password was chosen, and this switch is ignored for that account. Install it instead.
          */
         'trust_password_column' => (bool) env(key: 'AUTHKIT_SOCIAL_UNLINK_TRUSTS_PASSWORD', default: false),
     ],
@@ -151,6 +165,12 @@ return [
         'after_login'       => env(key: 'AUTHKIT_SOCIAL_AFTER_LOGIN', default: env(key: 'AUTHKIT_PRESET_AFTER_SOCIAL_LOGIN', default: '/dashboard')),
         'failed_redirect'   => env(key: 'AUTHKIT_SOCIAL_FAILED_REDIRECT', default: '/login'),
         'routes_mode'       => env(key: 'AUTHKIT_SOCIAL_ROUTES_MODE', default: 'package'),
+
+        // Browser sign-in redirects and callbacks allowed per address each minute.
+        'throttle_per_minute' => 60,
+
+        // Providers asked for PKCE (S256) on the browser sign-in and connect flows.
+        'pkce' => ['google', 'github', 'x'],
     ],
 
     'providers' => ['google'],

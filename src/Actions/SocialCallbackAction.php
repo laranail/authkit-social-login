@@ -12,7 +12,9 @@ use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Support\AuthResult;
+use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
+use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialCallbackActionInterface;
@@ -39,8 +41,12 @@ class SocialCallbackAction implements SocialCallbackActionInterface
 
             return AuthResult::failed();
         }
+        $driver = $this->socialite->driver($provider->driver());
+        ProviderOptions::apply($driver, $provider->slug());
+        WebPkce::apply($driver, $provider->slug(), $request);
+
         try {
-            $socialiteUser = $this->socialite->driver($provider->driver())->user();
+            $socialiteUser = $driver->user();
         } catch (ConnectException|ServerException $exception) {
             throw new SocialProviderUnavailableException($provider->slug(), $exception);
         } catch (InvalidStateException|ClientException) {

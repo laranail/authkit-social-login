@@ -27,7 +27,7 @@
     },
     "require": {
         "php": "^8.5",
-        "laranail/authkit": "^0.3",
+        "laranail/authkit": "^0.6",
         "laranail/console": "^0.1",
         "laranail/enumerator": "^0.1",
         "laranail/package-tools": "^0.1.13",
@@ -37,11 +37,15 @@
         "socialiteproviders/manager": "^4.10"
     },
     "require-dev": {
+        "laranail/password": "^0.1",
         "larastan/larastan": "^3.0",
         "laravel/pint": "^1.30",
         "orchestra/testbench": "^11.0",
         "pestphp/pest": "^4.0",
         "pestphp/pest-plugin-laravel": "^4.0"
+    },
+    "suggest": {
+        "laranail/password": "Lets an account remove its last linked provider once its holder has chosen a password."
     },
     "conflict": {
         "lcobucci/jwt": "<4.2",
@@ -67,7 +71,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.4.x-dev"
+            "dev-main": "0.5.x-dev"
         }
     },
     "repositories": [
@@ -86,6 +90,14 @@
         {
             "type": "vcs",
             "url": "https://github.com/laranail/package-tools.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/laranail/otp.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/laranail/password.git"
         },
         {
             "type": "composer",

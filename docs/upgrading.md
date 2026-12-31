@@ -1,5 +1,71 @@
 # Upgrading
 
+## 0.5.x: security fixes
+
+- **`google.with.hd` is enforced.** A Google account without a matching `hd` claim is refused,
+  including one already linked. `*` admits any Workspace account. Remove `hd` if you meant it as a
+  hint only.
+- **`Social` hides `token` and `refresh_token`** from `toArray()` and `toJson()`. Read the attribute,
+  or call `makeVisible()` where you need it serialised.
+- **One identity signs in only on a guard that loads its account.** If two guards share one account
+  table, nothing changes.
+- **A JSON browser callback** for an account with a second factor answers 202 `mfa_required` instead
+  of 200 `passed`.
+- **Additional guards take no sign-ups.** List each guard that should in `registration.guards`.
+- **No link by address while a second factor is enrolled.** Those holders sign in and connect the
+  provider from their account.
+- **`email_verified_at` is read on models without `MustVerifyEmail`.** An account where it is empty
+  is no longer linked by address. If your application never fills it and nobody can register in an
+  address they do not hold, set `linking.trust_unverified_accounts` to `true`; otherwise implement
+  `MustVerifyEmail`.
+- **Disconnecting asks for the password** of an account that chose one. A published copy of the
+  social accounts view needs a `password` field in the disconnect form. A JSON client gets 423
+  `password_confirmation_required`. Published route files need
+  `ConfirmPasswordBeforeUnlink` on the destroy route and `throttle:laranail-social-sign-in` on the
+  sign-in pair.
+- **A provider added to `web.pkce`** must accept PKCE from a confidential client.
+- Identities of accounts deleted before this release are still stored. Find rows in `socials` whose
+  account no longer exists and remove them, above all if your account keys can be reused.
+
+## 0.4.x to 0.5.0: AuthKit `^0.6`
+
+Needs `laranail/authkit` `^0.6` (was `^0.3`). Read AuthKit's upgrading guide for every release in
+between first.
+
+- Add `{"type": "vcs", "url": "https://github.com/laranail/otp.git"}` to your `repositories`, and run
+  `php artisan migrate`.
+- **The `password_set_at` column is no longer read.** AuthKit keeps that fact in
+  [laranail/password](https://github.com/laranail/password). Install it and move the column's
+  values across as AuthKit's guide shows, or nobody can remove their last linked provider.
+- **Turn `unlink.trust_password_column` off.** An application that had the column ignored the
+  switch; without recorded state the switch is read again, and it would let a provider-created
+  account remove its only way to sign in.
+- A subclass of `ProvisionSocialUser` that overrides the constructor passes on a new second
+  parameter, `ChosenPasswordsInterface $chosenPasswords`. A replacement for
+  `ProvisionSocialUserInterface` calls `ChosenPasswordsInterface::forget()` for each account it
+  creates.
+- AuthKit 0.6 holds API tokens to their abilities. Tokens issued after a social sign-in over the API
+  carry `laranail.authkit.tokens.abilities`, so check that list in a published config.
+
+## 0.4.x to 0.5.0: connecting a provider is a POST
+
+- **`GET /{prefix}/social/{provider}/connect` is gone; the route is `POST`, CSRF-protected and
+  limited to five starts a minute per account.** The route name is unchanged. Replace any link to it,
+  including one in a published copy of the social accounts view, with a form:
+
+  ```blade
+  <form method="POST" action="{{ route('laranail-social.social.connect', ['provider' => 'google']) }}">
+      @csrf
+      <button type="submit">Connect</button>
+  </form>
+  ```
+
+- **Send the password in the request body.** A `?password=` query parameter is ignored, as is a
+  value that is not a string.
+- **Failed passwords count toward AuthKit's account lockout**, and a locked account receives 429.
+- **A subclass of `ConnectSocialAccount` that overrides the constructor** passes on two new last
+  parameters, `AccountLockoutInterface $lockout` and the config `Repository $config`.
+
 ## 0.3.0 to 0.4.0: ExternalIdentity seams and wider token columns
 
 - **`ResolveSocialIdentityInterface::execute()`, `CreateSocialAccountActionInterface::execute()` and
