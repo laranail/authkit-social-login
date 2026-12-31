@@ -10,6 +10,7 @@ use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Enums\SecurityChange;
+use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Enums\AccountClaimProof;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
@@ -160,6 +161,11 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             return null;
         }
 
+        // An additional sign-in area, such as /admin, takes no sign-ups unless its guard is opted in.
+        if (! $this->mayRegisterOn($guard)) {
+            return null;
+        }
+
         // Checked before anything is written: an account this guard cannot load is never created.
         if (! $this->guardStores($userModel, $guard)) {
             return null;
@@ -192,6 +198,22 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         }
 
         return Str::lower($identity->email);
+    }
+
+    /**
+     * The primary guard, or one opted in here or on its authkit-preset mount.
+     */
+    private function mayRegisterOn(string $guard): bool
+    {
+        if ($guard === AuthKit::guard()) {
+            return true;
+        }
+
+        $optedIn = SocialConfig::get('registration.guards', []);
+
+        return (is_array($optedIn) && in_array($guard, $optedIn, true))
+            // @facade-call-exempt: Reads the preset's own mount switch at call time; the preset is optional.
+            || config("laranail.authkit-preset.guards.{$guard}.registration") === true;
     }
 
     /**

@@ -64,6 +64,8 @@ it('does not link or return an account of another guard by address', function ()
 });
 
 it('does not provision an account of another guard', function (): void {
+    // Opted in, so that only the guard's own store can refuse.
+    config()->set('laranail.authkit-social-login.registration.guards', ['admin']);
     config()->set('laranail.authkit.user_model', User::class);
 
     expect(resolveOn('admin'))->toBeNull()

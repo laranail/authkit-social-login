@@ -100,6 +100,15 @@ return [
         'implicit_on_callback' => (bool) env(key: 'AUTHKIT_SOCIAL_IMPLICIT_LINKING', default: false),
     ],
 
+    /*
+     * A first provider sign-in creates an account on the primary guard (`laranail.authkit.guard`)
+     * only. List the other guards that may, such as ['partner']. An authkit-preset mount with
+     * `registration => true` counts too.
+     */
+    'registration' => [
+        'guards' => [],
+    ],
+
     'unlink' => [
         /*
          * @deprecated since the release after 0.2.1, removed in 1.0. Read only for an account with no
