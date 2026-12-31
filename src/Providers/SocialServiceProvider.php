@@ -91,6 +91,9 @@ class SocialServiceProvider extends PackageServiceProvider
 
         SocialConfig::reportLegacyKey();
 
+        // Before the `enabled` gate: the drivers are Socialite's, and are kept whoever calls them.
+        Event::listen(\Illuminate\Foundation\Http\Events\RequestHandled::class, \Simtabi\Laranail\AuthKit\Social\Listeners\ForgetStaleSocialiteDrivers::class);
+
         // Before the `enabled` gate: identities linked while social login was on still sign their
         // owner in if it is turned back on, so a claim removes them whatever the switch says now.
         Event::listen(\Simtabi\Laranail\AuthKit\Events\AccountClaimed::class, \Simtabi\Laranail\AuthKit\Social\Listeners\RemoveLinkedIdentities::class);
