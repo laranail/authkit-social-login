@@ -27,6 +27,8 @@ return [
     'no_email_address_provided'        => 'No email address provided',
     'disconnect'                       => 'Disconnect',
     'only_sign_in_method'              => 'Only sign-in method',
+    'password'                         => 'Password',
+    'password_confirmation_required'   => 'Enter your password to disconnect this account.',
     'only_sign_in_method_help'         => 'Your only sign-in method cannot be disconnected. Add another sign-in method first.',
     'installer_routes'                 => 'Set AUTHKIT_SOCIAL_ROUTES_MODE=published and load routes/laranail-authkit-social-login-web.php from the application route bootstrap.',
     'installer_next_steps'             => 'Review config/laranail/authkit-social-login.php and run php artisan migrate.',

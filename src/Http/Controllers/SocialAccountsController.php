@@ -7,6 +7,7 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialProviders;
 use Simtabi\Laranail\AuthKit\Social\Services\SocialAccountService;
@@ -31,7 +32,11 @@ class SocialAccountsController
         ]);
         $linkedSlugs = $linkedAccounts->pluck('slug')->all();
 
+        // @facade-call-exempt: Controller framework bridge; injecting it would change the overridable `index()`.
+        $confirmation = app(ConfirmPasswordBeforeUnlink::class);
+
         return view('laranail/authkit-social-login::social-accounts', [
+            'confirmPassword'    => $confirmation->required($request, $user),
             'accounts'           => $linkedAccounts,
             'supportedProviders' => collect(SocialProviders::buttons())
                 ->map(fn (array $provider): array => [

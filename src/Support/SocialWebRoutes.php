@@ -144,6 +144,7 @@ final class SocialWebRoutes
 
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                 Route::delete('/user/social-accounts/{provider}', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController::class, 'destroy'])
+                    ->middleware(\Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink::class)
                     ->name('user-social-accounts.destroy');
             });
         });
