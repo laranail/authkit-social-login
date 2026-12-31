@@ -3,12 +3,12 @@
 declare(strict_types=1);
 
 use GuzzleHttp\Client;
-use Illuminate\Http\Request;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\HandlerStack;
+use Illuminate\Http\Request;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Routing\Route;
 use Workbench\App\Models\User;
-use GuzzleHttp\Psr7\Response;
-use GuzzleHttp\Middleware;
 use GuzzleHttp\Handler\MockHandler;
 use Laravel\Socialite\Facades\Socialite;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;

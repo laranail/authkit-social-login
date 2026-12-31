@@ -7,12 +7,12 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 use Illuminate\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
-use Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialProviders;
 use Simtabi\Laranail\AuthKit\Social\Services\SocialAccountService;
 use Simtabi\Laranail\AuthKit\Contracts\IdentityProviderRegistryInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\UnlinkSocialAccountInterface;
+use Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink;
 use Simtabi\Laranail\AuthKit\Social\Http\Controllers\Concerns\ResolvesAuthenticatedUser;
 
 class SocialAccountsController

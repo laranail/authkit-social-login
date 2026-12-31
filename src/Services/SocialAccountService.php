@@ -84,7 +84,7 @@ class SocialAccountService
     {
         // The check and the delete are one transaction behind a lock on the account, so two unlinks
         // racing for the last two providers cannot each see the other one still there.
-        $connection = $user instanceof Model ? $user->getConnection() : (new Social())->getConnection();
+        $connection = $user instanceof Model ? $user->getConnection() : (new Social)->getConnection();
 
         $deleted = $connection->transaction(function () use ($user, $provider): ?int {
             if ($user instanceof Model) {

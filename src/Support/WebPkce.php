@@ -36,7 +36,7 @@ final class WebPkce
             return $fallback;
         }
 
-        $held = Closure::bind(fn (): mixed => $this->request ?? null, $driver, AbstractProvider::class)();
+        $held = Closure::bind(fn (): mixed => get_object_vars($this)['request'] ?? null, $driver, AbstractProvider::class)();
 
         return $held instanceof Request ? $held : $fallback;
     }

@@ -24,7 +24,7 @@ function signInOnSquattedAddress(): mixed
 it('does not link by address to an account recorded as unverified', function (): void {
     User::factory()->create(['email' => 'owner@example.com', 'email_verified_at' => null]);
 
-    expect(new User())->not->toBeInstanceOf(MustVerifyEmail::class)
+    expect(new User)->not->toBeInstanceOf(MustVerifyEmail::class)
         ->and(signInOnSquattedAddress())->toBeNull()
         ->and(Social::query()->count())->toBe(0);
 });

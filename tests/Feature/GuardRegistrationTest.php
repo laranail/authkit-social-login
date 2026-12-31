@@ -37,7 +37,7 @@ it('creates an account on an additional guard that was opted in', function (stri
 
     expect(signUpOn('admin'))->not->toBeNull();
 })->with([
-    'in this package' => ['laranail.authkit-social-login.registration.guards', ['admin']],
+    'in this package'     => ['laranail.authkit-social-login.registration.guards', ['admin']],
     'on the preset mount' => ['laranail.authkit-preset.guards.admin.registration', true],
 ]);
 

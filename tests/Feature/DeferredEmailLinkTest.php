@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use Workbench\App\Models\User;
-use Workbench\App\Models\VerifyingUser;
 use Illuminate\Support\Facades\Crypt;
+use Workbench\App\Models\VerifyingUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
-use Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
+use Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 
 // A link made by address is a new way into the account. It is not written while the sign-in that

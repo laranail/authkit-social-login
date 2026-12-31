@@ -10,10 +10,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 use Simtabi\Laranail\AuthKit\Contracts\AccountLockoutInterface;
 use Simtabi\Laranail\AuthKit\Contracts\ChosenPasswordsInterface;
 use Simtabi\Laranail\AuthKit\Contracts\PasswordNormalizerInterface;
-use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 
 /**
  * Asks for a recent password before a sign-in method is removed, by the rule connecting one uses: a

@@ -156,7 +156,7 @@ class SocialServiceProvider extends PackageServiceProvider
         // turned away.
         $limiter->for(
             SocialWebRoutes::SIGN_IN_THROTTLE,
-            static fn (\Illuminate\Http\Request $request): \Illuminate\Cache\RateLimiting\Limit => \Illuminate\Cache\RateLimiting\Limit::perMinute((int) \Simtabi\Laranail\AuthKit\Social\Support\SocialConfig::get('web.throttle_per_minute', 60))
+            static fn (\Illuminate\Http\Request $request): \Illuminate\Cache\RateLimiting\Limit => \Illuminate\Cache\RateLimiting\Limit::perMinute((int) SocialConfig::get('web.throttle_per_minute', 60))
                 ->by((string) $request->ip()),
         );
 

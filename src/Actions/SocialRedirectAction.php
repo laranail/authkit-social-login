@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Http\Request;
+use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
-use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialRedirectResult;
 use Simtabi\Laranail\AuthKit\Social\Support\ResolvesIdentityProvider;
 use Simtabi\Laranail\AuthKit\Social\Contracts\SocialRedirectActionInterface;
