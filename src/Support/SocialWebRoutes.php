@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Support;
 
 use Illuminate\Support\Facades\Route;
+use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController;
-use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialCallbackController;
 use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController;
-use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController;
 use Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink;
 use Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists;
-use Simtabi\Laranail\AuthKit\Support\AuthKit;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialCallbackController;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController;
 
 final class SocialWebRoutes
 {
@@ -37,7 +37,7 @@ final class SocialWebRoutes
             foreach ($preset::mounts() as $mount) {
                 $prefix = trim($mount['prefix'], '/');
                 $nameMatches = is_string($currentName) && str_starts_with($currentName, $mount['name']);
-                $uriMatches = $prefix === '' || $currentUri === $prefix || str_starts_with($currentUri, $prefix.'/');
+                $uriMatches = $prefix === '' || $currentUri === $prefix || str_starts_with($currentUri, $prefix . '/');
 
                 if ($nameMatches && $uriMatches) {
                     $score = strlen($mount['name']) + strlen($prefix);
@@ -55,9 +55,9 @@ final class SocialWebRoutes
         }
 
         return [
-            'guard' => SocialConfig::get('web.guard', 'web'),
-            'prefix' => SocialConfig::get('web.prefix', 'auth'),
-            'name' => SocialConfig::get('web.route_name_prefix', 'laranail-social.'),
+            'guard'   => SocialConfig::get('web.guard', 'web'),
+            'prefix'  => SocialConfig::get('web.prefix', 'auth'),
+            'name'    => SocialConfig::get('web.route_name_prefix', 'laranail-social.'),
             'primary' => true,
         ];
     }
@@ -74,9 +74,9 @@ final class SocialWebRoutes
         $mounts = $hasPreset
             ? $preset::mounts()
             : [[
-                'guard' => SocialConfig::get('web.guard', 'web'),
-                'prefix' => SocialConfig::get('web.prefix', 'auth'),
-                'name' => SocialConfig::get('web.route_name_prefix', 'laranail-social.'),
+                'guard'   => SocialConfig::get('web.guard', 'web'),
+                'prefix'  => SocialConfig::get('web.prefix', 'auth'),
+                'name'    => SocialConfig::get('web.route_name_prefix', 'laranail-social.'),
                 'primary' => true,
             ]];
         $middleware = $hasPreset
@@ -100,7 +100,7 @@ final class SocialWebRoutes
     }
 
     /** @param array{guard: string, prefix: string, name: string, primary?: bool, domain?: string} $mount
-     * @param  array<int, string>  $middleware
+     * @param array<int, string> $middleware
      */
     private static function registerMount(array $mount, array $middleware, string $preset): void
     {
@@ -125,7 +125,7 @@ final class SocialWebRoutes
             // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
             Route::name($name)->group(function () use ($guard, $prefix, $middleware, $csrfMiddleware): void {
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::prefix($prefix)->middleware([...$middleware, 'throttle:'.self::SIGN_IN_THROTTLE, 'guest:'.$guard])->group(function () use ($csrfMiddleware): void {
+                Route::prefix($prefix)->middleware([...$middleware, 'throttle:' . self::SIGN_IN_THROTTLE, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
                     // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                     Route::get('/social/{provider}', WebSocialRedirectController::class)
                         ->name('social.redirect');
@@ -137,7 +137,7 @@ final class SocialWebRoutes
                 });
 
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::prefix($prefix)->middleware([...$middleware, 'auth:'.$guard])->group(function () use ($csrfMiddleware): void {
+                Route::prefix($prefix)->middleware([...$middleware, 'auth:' . $guard])->group(function () use ($csrfMiddleware): void {
                     // Connecting is declared by reaching these endpoints, which sit behind `auth`,
                     // rather than inferred from being signed in while reaching the guest sign-in pair.
                     // A state-changing start is POST-only, CSRF-protected and strictly throttled: a GET
@@ -145,8 +145,8 @@ final class SocialWebRoutes
                     // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                     Route::post('/social/{provider}/connect', [WebSocialConnectController::class, 'start'])
                         ->middleware([
-                            'throttle:'.self::CONNECT_THROTTLE,
-                            VerifyCsrfWhenSessionExists::class.':'.$csrfMiddleware,
+                            'throttle:' . self::CONNECT_THROTTLE,
+                            VerifyCsrfWhenSessionExists::class . ':' . $csrfMiddleware,
                         ])
                         ->name('social.connect');
 

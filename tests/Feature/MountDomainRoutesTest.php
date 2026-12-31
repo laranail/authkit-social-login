@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Routing\Route as RoutingRoute;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 
 // A preset mount with its own host serves its social routes on that host only.
