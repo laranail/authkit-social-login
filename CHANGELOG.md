@@ -13,6 +13,8 @@ Needs `laranail/authkit` `^0.7`.
 
 ### Security
 
+- A wrong password given to start a provider link counts once toward account lockout. AuthKit 0.7
+  counts it itself, and this package counted it a second time.
 - A Socialite driver that had resolved somebody answered the next callback with that person, without
   checking `state`. In a long-running worker such as Octane, that signed the next caller into the
   previous account. A driver that resolved somebody, or holds the request just handled, is now
