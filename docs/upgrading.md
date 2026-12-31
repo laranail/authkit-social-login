@@ -1,6 +1,6 @@
 # Upgrading
 
-## 0.4.x to the next release: AuthKit `^0.6`
+## 0.4.x to 0.5.0: AuthKit `^0.6`
 
 Needs `laranail/authkit` `^0.6` (was `^0.3`). Read AuthKit's upgrading guide for every release in
 between first.
@@ -20,7 +20,7 @@ between first.
 - AuthKit 0.6 holds API tokens to their abilities. Tokens issued after a social sign-in over the API
   carry `laranail.authkit.tokens.abilities`, so check that list in a published config.
 
-## 0.4.x to the next release: connecting a provider is a POST
+## 0.4.x to 0.5.0: connecting a provider is a POST
 
 - **`GET /{prefix}/social/{provider}/connect` is gone; the route is `POST`, CSRF-protected and
   limited to five starts a minute per account.** The route name is unchanged. Replace any link to it,
