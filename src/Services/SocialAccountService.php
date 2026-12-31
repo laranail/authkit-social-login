@@ -82,15 +82,30 @@ class SocialAccountService
      */
     public function unlink(Authenticatable $user, SocialIdentityProviderInterface $provider): bool
     {
-        if (! $this->canUnlink(user: $user, provider: $provider)) {
+        // The check and the delete are one transaction behind a lock on the account, so two unlinks
+        // racing for the last two providers cannot each see the other one still there.
+        $connection = $user instanceof Model ? $user->getConnection() : (new Social())->getConnection();
+
+        $deleted = $connection->transaction(function () use ($user, $provider): ?int {
+            if ($user instanceof Model) {
+                $user->newQueryWithoutScopes()->whereKey($user->getKey())->lockForUpdate()->first();
+            }
+
+            $linked = Social::query()
+                ->where('socialable_type', $user::class)
+                ->where('socialable_id', $user->getAuthIdentifier());
+            $linked->clone()->lockForUpdate()->get();
+
+            if (! $this->canUnlink(user: $user, provider: $provider)) {
+                return null;
+            }
+
+            return $linked->where('provider', $provider->slug())->delete();
+        });
+
+        if ($deleted === null) {
             return false;
         }
-
-        $deleted = Social::query()
-            ->where('socialable_type', $user::class)
-            ->where('socialable_id', $user->getAuthIdentifier())
-            ->where('provider', $provider->slug())
-            ->delete();
 
         if ($deleted > 0) {
             $this->events->dispatch(new \Simtabi\Laranail\AuthKit\Social\Events\IdentityUnlinked($user::class, (string) $user->getAuthIdentifier(), $provider->slug()));
