@@ -98,6 +98,11 @@ return [
 
     'linking' => [
         'implicit_on_callback' => (bool) env(key: 'AUTHKIT_SOCIAL_IMPLICIT_LINKING', default: false),
+
+        // A model without MustVerifyEmail whose `email_verified_at` is empty is not linked by
+        // address: whoever registered it never proved it. Set true only if nobody can register in
+        // an address they do not hold.
+        'trust_unverified_accounts' => false,
     ],
 
     /*

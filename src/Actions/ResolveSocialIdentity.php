@@ -10,6 +10,7 @@ use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Enums\SecurityChange;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
 use Simtabi\Laranail\AuthKit\Enums\AccountClaimProof;
@@ -133,6 +134,12 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
                 return null;
             }
 
+            // A model without MustVerifyEmail cannot be claimed, so an address it records as never
+            // proved may be held by somebody else, password and all. No link is made to it.
+            if ($this->recordedUnverified($existingUser) && ! SocialConfig::get('linking.trust_unverified_accounts', false)) {
+                return null;
+            }
+
             // A disabled account is handed back for the sign-in to refuse, and nothing is written to it.
             if (! $this->accounts->canSignIn($existingUser)) {
                 return $existingUser;
@@ -213,6 +220,15 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         }
 
         return Str::lower($identity->email);
+    }
+
+    /** An `email_verified_at` left empty on a model that has no MustVerifyEmail to claim through. */
+    private function recordedUnverified(Authenticatable $user): bool
+    {
+        return $user instanceof Model
+            && ! $user instanceof MustVerifyEmail
+            && array_key_exists('email_verified_at', $user->getAttributes())
+            && $user->getAttribute('email_verified_at') === null;
     }
 
     /**
