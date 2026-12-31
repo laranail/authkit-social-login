@@ -125,3 +125,14 @@ it('still signs in on the provider alone when no second factor is enrolled', fun
 
     $this->assertAuthenticatedAs($user);
 });
+
+it('returns no account to a JSON browser callback that still owes a second factor', function (): void {
+    enrolledWithGoogle();
+    Socialite::fake(driver: SocialProvider::GOOGLE->driver(), user: esiIdentity());
+
+    $response = $this->getJson('/auth/social/google/callback?code=provider-code&state=s');
+
+    $response->assertStatus(202)->assertJsonPath('status', 'mfa_required');
+    expect($response->getContent())->not->toContain('esi@example.com');
+    $this->assertGuest();
+});

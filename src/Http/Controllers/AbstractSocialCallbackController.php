@@ -36,6 +36,12 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         }
 
         if ($request->expectsJson()) {
+            // Asked here too: this answer signs nobody in, but it must not hand out the account's
+            // details on the first factor alone.
+            if ($result->status === AuthStatus::Passed && $result->user !== null && $twoFactor->enabled($result->user)) {
+                return $this->jsonResponse(status: 'mfa_required', data: ['message' => __('laranail/authkit-social-login::messages.second_factor_required')], code: 202);
+            }
+
             return match ($result->status) {
                 AuthStatus::Passed => $this->jsonResponse(status: 'passed', data: ['user' => $result->user === null ? null : $this->presentUser($result->user)]),
                 AuthStatus::Failed => $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422),
