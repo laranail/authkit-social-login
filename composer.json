@@ -27,7 +27,7 @@
     },
     "require": {
         "php": "^8.5",
-        "laranail/authkit": "^0.6",
+        "laranail/authkit": "^0.7",
         "laranail/console": "^0.1",
         "laranail/enumerator": "^0.1",
         "laranail/package-tools": "^0.1.13",
@@ -71,7 +71,7 @@
             ]
         },
         "branch-alias": {
-            "dev-main": "0.5.x-dev"
+            "dev-main": "0.6.x-dev"
         }
     },
     "repositories": [
