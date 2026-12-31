@@ -164,9 +164,13 @@ It uses the following order:
    second factor, sessions, tokens and every other linked provider are removed, as a password reset
    would remove them. Whoever registered the account need not be the person signing in now. See
    AuthKit's *Pre-registered accounts* page. This needs the user model to implement
-   `MustVerifyEmail`; an application whose model does not cannot tell a proven address from an
-   unproven one, so it should not rely on matching by email.
-4. A guest with a trusted verified email and no local account gets a new local account, marked verified, plus a social record -- when AuthKit's registration policy allows a provider sign-up. With `laranail.authkit.registration.enabled` false, or `registration.providers` false, no account is created and the callback fails like any other, so the answer does not say that no account holds the address. Existing accounts still sign in. See [AuthKit's registration policy](https://github.com/laranail/authkit/blob/main/docs/registration.md#who-may-register).
+   `MustVerifyEmail`. A model that does not is never claimed: when it has an empty
+   `email_verified_at` it is not linked at all (`linking.trust_unverified_accounts` turns that off),
+   and when it has no such column nothing tells a proven address from an unproven one, so do not rely
+   on matching by email there. No link is written for an account that is disabled or has a second
+   factor enrolled; its holder connects the provider once signed in.
+4. A guest with a trusted verified email and no local account, on the primary guard or one listed in
+   `registration.guards` (or whose authkit-preset mount has `registration => true`), gets a new local account, marked verified, plus a social record -- when AuthKit's registration policy allows a provider sign-up. With `laranail.authkit.registration.enabled` false, or `registration.providers` false, no account is created and the callback fails like any other, so the answer does not say that no account holds the address. Existing accounts still sign in. See [AuthKit's registration policy](https://github.com/laranail/authkit/blob/main/docs/registration.md#who-may-register).
    The account is created by `ProvisionSocialUserInterface`, then linked, then announced with
    Laravel's `Registered` and AuthKit's `UserRegistered`, as the password form announces a
    registration. See [Provisioning the account](#provisioning-the-account).
@@ -219,6 +223,7 @@ enrolled is not signed in on the provider alone:
   token.
 
 The check runs before `handlePassed()`, so a subclass overriding that cannot sign in past it.
+An identity that was not already linked is not linked by such a sign-in.
 
 ### Provisioning the account
 

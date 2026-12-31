@@ -11,6 +11,19 @@
   table, nothing changes.
 - **A JSON browser callback** for an account with a second factor answers 202 `mfa_required` instead
   of 200 `passed`.
+- **Additional guards take no sign-ups.** List each guard that should in `registration.guards`.
+- **No link by address while a second factor is enrolled.** Those holders sign in and connect the
+  provider from their account.
+- **`email_verified_at` is read on models without `MustVerifyEmail`.** An account where it is empty
+  is no longer linked by address. If your application never fills it and nobody can register in an
+  address they do not hold, set `linking.trust_unverified_accounts` to `true`; otherwise implement
+  `MustVerifyEmail`.
+- **Disconnecting asks for the password** of an account that chose one. A published copy of the
+  social accounts view needs a `password` field in the disconnect form. A JSON client gets 423
+  `password_confirmation_required`. Published route files need
+  `ConfirmPasswordBeforeUnlink` on the destroy route and `throttle:laranail-social-sign-in` on the
+  sign-in pair.
+- **A provider added to `web.pkce`** must accept PKCE from a confidential client.
 - Identities of accounts deleted before this release are still stored. Find rows in `socials` whose
   account no longer exists and remove them, above all if your account keys can be reused.
 

@@ -15,6 +15,15 @@ then any of them may have been the registrant's rather than the owner's. The lis
 `Listeners\RemoveLinkedIdentities`, on AuthKit's `AccountClaimed`. It runs inside the claim's
 transaction and dispatches no `IdentityUnlinked`, since nobody chose to unlink anything.
 
+## Disconnecting asks for the password
+
+An account whose holder chose a password must give it to remove a provider: in the request body, or
+by having confirmed it within `auth.password_timeout`, the rule connecting uses. A wrong password
+counts toward lockout. A JSON client gets 423 `password_confirmation_required`. An account with no
+recorded password origin is not asked. The rule is on the route
+(`Http\Middleware\ConfirmPasswordBeforeUnlink`); code that calls `UnlinkSocialAccountInterface`
+itself checks for itself.
+
 ## The last sign-in method
 
 The last remaining social link cannot be removed by default. Socially provisioned accounts receive

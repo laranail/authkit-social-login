@@ -20,6 +20,8 @@ php artisan vendor:publish --tag=laranail::authkit-social-login-config
 | `api.binding.ttl` | int | `600` | Seconds an API sign-in attempt stays redeemable. Capped at 600. |
 | `api.binding.store` | ?string | `null` | Cache store holding API sign-in attempts; `null` is the default store. Must be shared by every application server. |
 | `api.pkce` | string array | `['google', 'github', 'x']` | Providers also asked for PKCE (S256) on the API. |
+| `registration.guards` | string array | `[]` | Guards besides the primary one where a first provider sign-in may create an account. |
+| `linking.trust_unverified_accounts` | bool | `false` | Link by address to a model without `MustVerifyEmail` whose `email_verified_at` is empty. |
 | `unlink.trust_password_column` | bool | `false` | Deprecated, removed in 1.0. Read only for an account with no recorded password origin; see [connected accounts](connected-accounts.md). |
 
 Laravel merges a published file over the shipped one a top-level key at a time, so a file published
@@ -57,6 +59,8 @@ off, and the API routes have their own switch.
 | `web.after_login` | string | `/dashboard` | Successful sign-in destination. |
 | `web.failed_redirect` | string | `/login` | Failed sign-in destination. |
 | `web.routes_mode` | string | `package` | Use package routes or load a published route file (`published`). |
+| `web.throttle_per_minute` | int | `60` | Browser sign-in redirects and callbacks per address each minute. |
+| `web.pkce` | string array | `['google', 'github', 'x']` | Providers asked for PKCE (S256) on the browser sign-in and connect flows. |
 
 When `authkit-preset` is installed and configured, the social routes inherit its route mounts,
 guards, middleware, and route-name prefixes. These settings apply when the social package runs

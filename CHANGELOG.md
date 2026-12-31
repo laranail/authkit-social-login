@@ -26,6 +26,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Linked identities, and their provider tokens, are removed when AuthKit deletes the account.
 - `Social::toArray()` and `toJson()` no longer include `token` and `refresh_token`. **Breaking** for
   code that read them from the serialised form.
+- A first provider sign-in on a guard other than the primary one created an account there. It now
+  does only when the guard is listed in `registration.guards`, or its authkit-preset mount has
+  `registration => true`. **Breaking** for an application that relied on it.
+- A verified address linked the provider even while the account owed a second factor, or could not
+  sign in. No link is written then. **Breaking:** an account with a second factor is no longer linked
+  by address; its holder connects the provider once signed in.
+- A model without `MustVerifyEmail` was linked by address even when its `email_verified_at` showed
+  the address was never proved. It is now refused, unless `linking.trust_unverified_accounts` is on.
+  **Breaking** for an application that never fills that column.
+- A JSON browser callback for a disabled account returned its details. It now answers 422.
+- The browser sign-in redirect and callback are limited to 60 requests a minute per address
+  (`web.throttle_per_minute`).
+- Two unlinks at once could remove an account's last two providers. The check and the delete now run
+  in one transaction behind a lock on the account.
+- Removing a provider from an account with a chosen password asks for that password, unless the
+  session confirmed it recently. **Breaking** for a published view or client that sends none.
+- The browser sign-in and connect flows use PKCE (`web.pkce`: Google, GitHub and X).
 
 ## [0.5.0] - 2026-12-30
 
