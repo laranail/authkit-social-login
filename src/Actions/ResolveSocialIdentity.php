@@ -6,6 +6,8 @@ namespace Simtabi\Laranail\AuthKit\Social\Actions;
 
 use Illuminate\Support\Str;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Auth\EloquentUserProvider;
+use Illuminate\Contracts\Auth\UserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Enums\SecurityChange;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
@@ -61,6 +63,13 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
                 return null;
             }
 
+            // The link may be to an account of another guard's model. A session guard keeps only the
+            // key, so signing that account in here would load whoever holds the same key in this
+            // guard's own table.
+            if ($owner !== null && ! $this->belongsToGuard($owner, $guard)) {
+                return null;
+            }
+
             $social->update([
                 'token'         => $identity->token,
                 'refresh_token' => $identity->refreshToken,
@@ -103,6 +112,12 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         $email = $this->normalizedVerifiedEmail($provider, $identity);
 
         if ($email !== null && ($existingUser = $this->findUserByEmail($userModel, $email)) !== null) {
+            // `laranail.authkit.user_model` names one model for every guard, so the account found may
+            // not be one this guard can sign in.
+            if (! $this->belongsToGuard($existingUser, $guard)) {
+                return null;
+            }
+
             // The provider has just proved the address, which the account never did. Whoever
             // registered it need not be the person signing in now, so the account is claimed first:
             // the registrant's password, passkeys, second factor, sessions and linked providers all
@@ -133,6 +148,11 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
             return null;
         }
 
+        // Checked before anything is written: an account this guard cannot load is never created.
+        if (! $this->guardStores($userModel, $guard)) {
+            return null;
+        }
+
         $user = $this->provisioner->create($identity, $email, $guard);
 
         $this->createSocialAccount->execute(
@@ -160,6 +180,55 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         }
 
         return Str::lower($identity->email);
+    }
+
+    /**
+     * Whether the guard's own provider loads this account by its key.
+     *
+     * The provider is asked, not the configured class name, so a guard whose model narrows a shared
+     * table with a global scope refuses the rows outside it. A provider that returns something other
+     * than a model, such as the database provider, is compared by class instead.
+     */
+    private function belongsToGuard(Authenticatable $account, string $guard): bool
+    {
+        $provider = $this->providerOf($guard);
+        $loaded = $provider?->retrieveById($account->getAuthIdentifier());
+
+        if ($loaded instanceof Model && $account instanceof Model) {
+            return $loaded->getTable() === $account->getTable()
+                && $loaded->getConnection()->getName() === $account->getConnection()->getName();
+        }
+
+        if ($provider !== null && $loaded === null) {
+            return false;
+        }
+
+        return is_a($account, UserModelResolver::resolve(guard: $guard));
+    }
+
+    /** Whether an account of `$userModel` would be stored where this guard looks for accounts. */
+    private function guardStores(string $userModel, string $guard): bool
+    {
+        $provider = $this->providerOf($guard);
+
+        if (! $provider instanceof EloquentUserProvider) {
+            return true;
+        }
+
+        $expected = $provider->createModel();
+        $actual = new $userModel;
+
+        return $actual instanceof Model
+            && $expected->getTable() === $actual->getTable()
+            && $expected->getConnection()->getName() === $actual->getConnection()->getName();
+    }
+
+    private function providerOf(string $guard): ?UserProvider
+    {
+        $auth = $this->auth->guard($guard);
+        $provider = method_exists($auth, 'getProvider') ? $auth->getProvider() : null;
+
+        return $provider instanceof UserProvider ? $provider : null;
     }
 
     /**
