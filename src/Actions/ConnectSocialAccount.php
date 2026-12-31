@@ -91,7 +91,9 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         } catch (IdentityLinkException $exception) {
             // Only a wrong password is a failed reauthentication attempt. An unverified address
             // refuses before the password is checked, and a missing credential is not a guess.
-            if ($passwordSupplied
+            // AuthKit's own linking service counts it itself, so only a replacement is counted here.
+            if (! $this->linking instanceof \Simtabi\Laranail\AuthKit\Services\IdentityLinking
+                && $passwordSupplied
                 && $exception->failure === IdentityLinkFailure::RecentAuthenticationRequired
                 && ! EmailVerification::pending($user)) {
                 $retryAfter = $this->lockout->recordFailure($user, $guard);
