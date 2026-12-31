@@ -118,6 +118,12 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         $email = $this->normalizedVerifiedEmail($provider, $identity);
 
         if ($email !== null && ($existingUser = $this->findUserByEmail($userModel, $email)) !== null) {
+            // The database decides what "equal" means, and an accent-insensitive collation finds an
+            // account at another mailbox. The provider vouched for this address only.
+            if ($existingUser instanceof Model && Str::lower((string) $existingUser->getAttribute('email')) !== $email) {
+                return null;
+            }
+
             // `laranail.authkit.user_model` names one model for every guard, so the account found may
             // not be one this guard can sign in.
             if (! $this->belongsToGuard($existingUser, $guard)) {
