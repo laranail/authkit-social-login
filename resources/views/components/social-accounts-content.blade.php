@@ -96,6 +96,12 @@
                                     <form method="POST" action="{{ route(\Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes::currentMount()['name'] . 'user-social-accounts.destroy', ['provider' => $account['slug']]) }}">
                                         @csrf
                                         @method('DELETE')
+                                        @if ($confirmPassword ?? false)
+                                            <label class="sr-only" for="unlink-password-{{ $account['slug'] }}">{{ __('laranail/authkit-social-login::messages.password') }}</label>
+                                            <input type="password" id="unlink-password-{{ $account['slug'] }}" name="password" required autocomplete="current-password"
+                                                   placeholder="{{ __('laranail/authkit-social-login::messages.password') }}"
+                                                   class="mr-2 rounded-md border border-gray-300 px-3 py-2 text-sm">
+                                        @endif
                                         <button type="submit" class="inline-flex items-center justify-center rounded-md border border-red-200 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600">
                                             {{ __('laranail/authkit-social-login::messages.disconnect') }}
                                         </button>

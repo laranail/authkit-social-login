@@ -549,3 +549,16 @@ it('renders a CSRF-protected POST form for connecting a provider', function (): 
         ->assertSee('name="_token"', false)
         ->assertDontSee('href="' . $connectUrl . '"', false);
 });
+
+it('refuses to connect a Google account outside the configured Workspace domain', function (): void {
+    config()->set('laranail.authkit-social-login.google.with', ['hd' => 'example.org']);
+    Socialite::fake('google', connectIdentity());
+    $user = User::factory()->create();
+    $session = connectSession();
+
+    connector()->start(connectRequest($session), $user, 'web', CB);
+
+    expect(fn () => connector()->complete(connectRequest($session, leg: 'connect/callback'), $user, 'web', CB))
+        ->toThrow(Illuminate\Validation\ValidationException::class)
+        ->and(Social::query()->count())->toBe(0);
+});

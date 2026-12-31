@@ -15,8 +15,10 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Two\InvalidStateException;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
+use Simtabi\Laranail\AuthKit\Social\Support\WebPkce;
 use Simtabi\Laranail\AuthKit\Enums\IdentityLinkFailure;
 use Simtabi\Laranail\AuthKit\Support\EmailVerification;
+use Simtabi\Laranail\AuthKit\Social\Support\HostedDomain;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
@@ -113,6 +115,7 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         }
 
         $driver = $this->configure($this->socialite->driver($provider->driver()), $provider->slug(), $callbackUrl);
+        WebPkce::apply($driver, $provider->slug(), $request);
 
         return new SocialConnectResult(
             url: $driver->redirect()->getTargetUrl(),
@@ -144,6 +147,8 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
 
         if ($stateless && method_exists($driver, 'stateless')) {
             $driver = $driver->stateless();
+        } else {
+            WebPkce::apply($driver, $provider->slug(), $request);
         }
 
         try {
@@ -159,6 +164,10 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         try {
             $identity = ExternalIdentity::fromSocialite($socialUser);
         } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
+        }
+
+        if (! HostedDomain::admits($provider, $identity)) {
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
