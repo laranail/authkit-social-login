@@ -7,9 +7,11 @@ namespace Simtabi\Laranail\AuthKit\Social\Http\Controllers;
 use LogicException;
 use Illuminate\Http\Request;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Simtabi\Laranail\AuthKit\Enums\AuthStatus;
 use Simtabi\Laranail\AuthKit\Support\AuthResult;
 use Simtabi\Laranail\AuthKit\Contracts\LoginUserInterface;
+use Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Simtabi\Laranail\AuthKit\Http\Controllers\AbstractAuthController;
 use Simtabi\Laranail\AuthKit\Contracts\TwoFactorAuthenticationInterface;
@@ -36,6 +38,11 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         }
 
         if ($request->expectsJson()) {
+            // A disabled account is told nothing about itself: the same answer as any refusal.
+            if ($result->status === AuthStatus::Passed && $result->user !== null && ! $this->maySignIn($result->user)) {
+                return $this->jsonResponse(status: 'failed', data: ['message' => __('laranail/authkit-social-login::messages.authentication_failed')], code: 422);
+            }
+
             // Asked here too: this answer signs nobody in, but it must not hand out the account's
             // details on the first factor alone.
             if ($result->status === AuthStatus::Passed && $result->user !== null && $twoFactor->enabled($result->user)) {
@@ -81,6 +88,13 @@ abstract class AbstractSocialCallbackController extends AbstractAuthController
         );
 
         return $this->passed(request: $request, result: $result);
+    }
+
+    /** Resolved here, not injected, so a subclass overriding `__invoke()` keeps its signature. */
+    protected function maySignIn(Authenticatable $user): bool
+    {
+        // @facade-call-exempt: Controller framework bridge; injecting it would change the overridable `__invoke()`.
+        return app(AccountStatusInterface::class)->canSignIn($user);
     }
 
     protected function passed(Request $request, AuthResult $result): mixed

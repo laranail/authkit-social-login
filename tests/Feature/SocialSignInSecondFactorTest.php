@@ -136,3 +136,21 @@ it('returns no account to a JSON browser callback that still owes a second facto
     expect($response->getContent())->not->toContain('esi@example.com');
     $this->assertGuest();
 });
+
+it('returns no account to a JSON browser callback for a disabled account', function (): void {
+    $user = enrolledWithGoogle();
+    $user->forceFill(['two_factor_method' => 'none', 'two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+    $this->app->instance(Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface::class, new class implements Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface
+    {
+        public function canSignIn(Illuminate\Contracts\Auth\Authenticatable $user): bool
+        {
+            return false;
+        }
+    });
+    Socialite::fake(driver: SocialProvider::GOOGLE->driver(), user: esiIdentity());
+
+    $response = $this->getJson('/auth/social/google/callback?code=provider-code&state=s');
+
+    $response->assertStatus(422)->assertJsonPath('status', 'failed');
+    expect($response->getContent())->not->toContain('esi@example.com');
+});
