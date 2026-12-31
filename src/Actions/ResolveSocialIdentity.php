@@ -16,6 +16,7 @@ use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Simtabi\Laranail\AuthKit\Support\UserModelResolver;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
+use Simtabi\Laranail\AuthKit\Social\Support\HostedDomain;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Contracts\SocialIdentityProviderInterface;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
@@ -39,6 +40,11 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
     public function execute(SocialIdentityProviderInterface $provider, ExternalIdentity|SocialiteUser $identity, string $guard): ?Authenticatable
     {
         $identity = ExternalIdentity::fromLegacyInput($identity, self::class . '::execute()');
+
+        // Before anything is read or written, for a first sign-in and every later one.
+        if (! HostedDomain::admits($provider, $identity)) {
+            return null;
+        }
 
         $social = Social::query()
             ->where('provider', $provider->slug())

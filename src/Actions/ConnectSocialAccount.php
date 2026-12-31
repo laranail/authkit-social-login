@@ -19,6 +19,7 @@ use Simtabi\Laranail\AuthKit\Enums\IdentityLinkFailure;
 use Simtabi\Laranail\AuthKit\Support\EmailVerification;
 use Laravel\Socialite\Contracts\Factory as SocialiteFactory;
 use Simtabi\Laranail\AuthKit\Social\Support\ProviderOptions;
+use Simtabi\Laranail\AuthKit\Social\Support\HostedDomain;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Laravel\Socialite\Contracts\Provider as SocialiteProvider;
 use Simtabi\Laranail\AuthKit\Exceptions\IdentityLinkException;
@@ -159,6 +160,10 @@ class ConnectSocialAccount implements ConnectSocialAccountInterface
         try {
             $identity = ExternalIdentity::fromSocialite($socialUser);
         } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
+        }
+
+        if (! HostedDomain::admits($provider, $identity)) {
             throw ValidationException::withMessages(['provider' => __('laranail/authkit-social-login::messages.authentication_failed')]);
         }
 
