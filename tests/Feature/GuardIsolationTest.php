@@ -6,8 +6,8 @@ use Workbench\App\Models\User;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Database\Schema\Blueprint;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
-use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Support\ExternalIdentity;
 use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Workbench\App\Models\User;
 use Illuminate\Support\Facades\Event;
-use Simtabi\Laranail\AuthKit\Events\AccountDeleting;
 use Simtabi\Laranail\AuthKit\Social\Models\Social;
+use Simtabi\Laranail\AuthKit\Events\AccountDeleting;
 use Simtabi\Laranail\Package\Tools\Testing\TestCredentials;
 
 // A deleted account's identities outlived it, with their provider tokens. Where the account key is

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use GuzzleHttp\Client;
 use GuzzleHttp\HandlerStack;
-use Workbench\App\Models\User;
 use GuzzleHttp\Psr7\Response;
+use Workbench\App\Models\User;
 use GuzzleHttp\Handler\MockHandler;
 use Illuminate\Support\Facades\Route;
 use Laravel\Socialite\Facades\Socialite;

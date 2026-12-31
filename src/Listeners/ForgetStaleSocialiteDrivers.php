@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Simtabi\Laranail\AuthKit\Social\Listeners;
 
 use Closure;
-use Illuminate\Support\Manager;
 use Illuminate\Http\Request;
+use Illuminate\Support\Manager;
 use Laravel\Socialite\SocialiteManager;
 use Laravel\Socialite\Two\AbstractProvider;
 use Illuminate\Contracts\Foundation\Application;
