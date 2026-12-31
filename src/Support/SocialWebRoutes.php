@@ -12,6 +12,9 @@ final class SocialWebRoutes
     /** Named limiter registered by the service provider for starting a deliberate connect. */
     public const string CONNECT_THROTTLE = 'laranail-social-connect';
 
+    /** Named limiter shared by the browser sign-in redirect and callback, per address. */
+    public const string SIGN_IN_THROTTLE = 'laranail-social-sign-in';
+
     /** @return array{guard: string, prefix: string, name: string, primary?: bool} */
     public static function currentMount(): array
     {
@@ -105,7 +108,7 @@ final class SocialWebRoutes
         // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
         Route::name($name)->group(function () use ($guard, $prefix, $middleware, $csrfMiddleware): void {
             // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-            Route::prefix($prefix)->middleware([...$middleware, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
+            Route::prefix($prefix)->middleware([...$middleware, 'throttle:' . self::SIGN_IN_THROTTLE, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
                 // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
                 Route::get('/social/{provider}', \Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController::class)
                     ->name('social.redirect');

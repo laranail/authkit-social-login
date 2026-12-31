@@ -152,6 +152,14 @@ class SocialServiceProvider extends PackageServiceProvider
     {
         $limiter = $this->app->make(\Illuminate\Cache\RateLimiter::class);
 
+        // The browser sign-in pair is open to guests; generous, so people sharing an address are not
+        // turned away.
+        $limiter->for(
+            SocialWebRoutes::SIGN_IN_THROTTLE,
+            static fn (\Illuminate\Http\Request $request): \Illuminate\Cache\RateLimiting\Limit => \Illuminate\Cache\RateLimiting\Limit::perMinute((int) \Simtabi\Laranail\AuthKit\Social\Support\SocialConfig::get('web.throttle_per_minute', 60))
+                ->by((string) $request->ip()),
+        );
+
         $limiter->for(
             SocialWebRoutes::CONNECT_THROTTLE,
             static fn (\Illuminate\Http\Request $request): \Illuminate\Cache\RateLimiting\Limit => \Illuminate\Cache\RateLimiting\Limit::perMinute(5)

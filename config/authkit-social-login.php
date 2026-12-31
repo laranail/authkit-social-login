@@ -160,6 +160,9 @@ return [
         'after_login'       => env(key: 'AUTHKIT_SOCIAL_AFTER_LOGIN', default: env(key: 'AUTHKIT_PRESET_AFTER_SOCIAL_LOGIN', default: '/dashboard')),
         'failed_redirect'   => env(key: 'AUTHKIT_SOCIAL_FAILED_REDIRECT', default: '/login'),
         'routes_mode'       => env(key: 'AUTHKIT_SOCIAL_ROUTES_MODE', default: 'package'),
+
+        // Browser sign-in redirects and callbacks allowed per address each minute.
+        'throttle_per_minute' => 60,
     ],
 
     'providers' => ['google'],
