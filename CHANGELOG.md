@@ -7,6 +7,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- A Socialite driver that had resolved somebody answered the next callback with that person, without
+  checking `state`. In a long-running worker such as Octane, that signed the next caller into the
+  previous account. A driver that resolved somebody, or holds the request just handled, is now
+  dropped after each request.
+- **Guard isolation.** A callback on one guard could return an account of another guard's model,
+  which a session guard then loaded as its own account with the same key. A callback now refuses an
+  account its guard does not load, and provisions none the guard could not load.
+- A JSON browser callback returned the account's details when a second factor was still owed. It now
+  answers 202 `mfa_required` without them.
+- Google's `with.hd` restriction was only sent to Google, so any Google account could sign in. The
+  `hd` claim is now checked on every sign-in and connect. **Breaking** for an application that relied
+  on `hd` as a hint only.
+- A provider's verified address is linked to an account only when the stored address is the same
+  apart from letter case, not merely equal under the database's collation.
+- Linked identities, and their provider tokens, are removed when AuthKit deletes the account.
+- `Social::toArray()` and `toJson()` no longer include `token` and `refresh_token`. **Breaking** for
+  code that read them from the serialised form.
+
 ## [0.5.0] - 2026-12-30
 
 ### Changed -- requires `laranail/authkit ^0.6`

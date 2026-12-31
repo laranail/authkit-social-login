@@ -1,5 +1,19 @@
 # Upgrading
 
+## 0.5.x: security fixes
+
+- **`google.with.hd` is enforced.** A Google account without a matching `hd` claim is refused,
+  including one already linked. `*` admits any Workspace account. Remove `hd` if you meant it as a
+  hint only.
+- **`Social` hides `token` and `refresh_token`** from `toArray()` and `toJson()`. Read the attribute,
+  or call `makeVisible()` where you need it serialised.
+- **One identity signs in only on a guard that loads its account.** If two guards share one account
+  table, nothing changes.
+- **A JSON browser callback** for an account with a second factor answers 202 `mfa_required` instead
+  of 200 `passed`.
+- Identities of accounts deleted before this release are still stored. Find rows in `socials` whose
+  account no longer exists and remove them, above all if your account keys can be reused.
+
 ## 0.4.x to 0.5.0: AuthKit `^0.6`
 
 Needs `laranail/authkit` `^0.6` (was `^0.3`). Read AuthKit's upgrading guide for every release in

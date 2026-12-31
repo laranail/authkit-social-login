@@ -174,6 +174,36 @@ It uses the following order:
 
 Trust is declared per provider on the `SocialProvider` enum: `assertsEmailVerified()` says whether a provider asserts verification at all, and `hasVerifiedEmail()` reads that provider's own claim out of the raw payload. Both matches are exhaustive, so adding a case forces an explicit decision rather than inheriting one. `hasVerifiedEmail()` also returns `false` immediately when `assertsEmailVerified()` does, so a provider that asserts nothing cannot link on a claim even if its payload carries one — the two answers are made to agree rather than merely expected to. A case that asserts nothing therefore never reaches the claim match, and only a case claiming to verify must declare a claim shape. This is what keeps a provider's email claim from becoming an account-takeover path.
 
+### Restricting Google to one Workspace domain
+
+```php
+'google' => [
+    // ...
+    'with' => ['hd' => 'example.com'],
+],
+```
+
+Google uses the parameter to preselect an account, which the person can change. The restriction is
+held on the way back: a sign-in or connect is refused unless Google's `hd` claim matches. `*` admits
+any Workspace account and no personal one.
+
+### Guards
+
+An identity belongs to one account. A callback is refused when its guard's user provider does not
+load that account, so an identity linked to a user never signs in an administrator who has the same
+key.
+
+### Long-running workers
+
+Socialite keeps one driver per provider for the life of the process, and a driver remembers the
+person it resolved. After each request this package drops a driver that resolved somebody or holds
+that request, so configure a driver where you use it rather than once at boot.
+
+### Deleted accounts
+
+Identities are removed when AuthKit's `DeleteUserInterface` deletes the account. An account deleted
+any other way raises no event; remove its `socials` rows yourself.
+
 ### An account with a second factor
 
 A provider sign-in is a first factor, the way a password is. An account with a second factor
@@ -342,7 +372,7 @@ registered for the app — a custom URL scheme for native, a page in the SPA —
 `code` and `state` it received there, with the `binding` from the first response. The redirect URI
 must match this package's `redirect` config, because the provider checks it again during the exchange.
 Like the browser flow, the API redirect applies the provider block's configured `scopes` and `with`
-parameters, including Google's `hd` domain hint and `prompt`, and both API legs resolve the driver by
+parameters, including Google's `hd` domain and `prompt`, and both API legs resolve the driver by
 provider slug.
 
 ```http
