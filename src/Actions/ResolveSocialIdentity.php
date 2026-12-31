@@ -33,6 +33,8 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         private \Simtabi\Laranail\AuthKit\Contracts\RegistrationPolicyInterface $registration,
         private \Simtabi\Laranail\AuthKit\Social\Contracts\ProvisionSocialUserInterface $provisioner,
         private \Illuminate\Contracts\Events\Dispatcher $events,
+        private \Simtabi\Laranail\AuthKit\Contracts\AccountStatusInterface $accounts,
+        private \Simtabi\Laranail\AuthKit\Contracts\TwoFactorAuthenticationInterface $twoFactor,
     ) {}
 
     /**
@@ -131,12 +133,25 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
                 return null;
             }
 
+            // A disabled account is handed back for the sign-in to refuse, and nothing is written to it.
+            if (! $this->accounts->canSignIn($existingUser)) {
+                return $existingUser;
+            }
+
             // The provider has just proved the address, which the account never did. Whoever
             // registered it need not be the person signing in now, so the account is claimed first:
             // the registrant's password, passkeys, second factor, sessions and linked providers all
             // go, as a password reset would remove them. A verified account is not touched.
             if ($existingUser instanceof Model) {
                 $this->claims->execute($existingUser, AccountClaimProof::IdentityProvider);
+            }
+
+            // With a second factor still owed, the sign-in has proved one factor only, so no link is
+            // written: the challenge is answered in authkit, which has nowhere to finish one. The
+            // address matches again next time, and the holder can connect the provider once signed in.
+            // Asked after the claim, which removes a registrant's factor.
+            if ($this->twoFactor->enabled($existingUser)) {
+                return $existingUser;
             }
 
             $this->createSocialAccount->execute(
