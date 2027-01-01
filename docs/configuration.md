@@ -8,6 +8,25 @@ Publish them with:
 php artisan vendor:publish --tag=laranail::authkit-social-login-config
 ```
 
+## From AuthKit's chain
+
+`social()` on `AuthKit::configure()` sets this config from a provider's `register()`. Anything not
+named keeps its configured value.
+
+```php
+AuthKit::configure()
+    ->features(Feature::Registration, Feature::SocialLogin)
+    ->social(fn (SocialSetup $social) => $social
+        ->provider(SocialProvider::GITHUB, clientId: $id, clientSecret: $secret, redirect: $callback)
+        ->linkByVerifiedEmail(false)
+        ->afterLogin('/home'));
+```
+
+Social sign-in is an AuthKit feature, and `features()` takes the whole list: name every feature you
+use. The providers named on the chain replace the `providers` list. Also: `registrationGuards()`,
+`guard()`, `prefix()`, `routeNames()`, `middleware()`, `failedRedirect()`, `usingPublishedRoutes()`,
+`api()` and `disable()`.
+
 ## Main settings
 
 | Key | Type | Default | Purpose |

@@ -7,8 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `laranail/authkit` `^0.7.0-rc.3`.
+
 ### Added
 
+- `social()` on AuthKit's fluent chain, to set providers, linking and paths from a service provider.
 - `linking.by_verified_email`: set `false` to stop a provider sign-in attaching itself to an account
   by its address. On by default.
 
