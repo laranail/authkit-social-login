@@ -8,6 +8,25 @@ Publish them with:
 php artisan vendor:publish --tag=laranail::authkit-social-login-config
 ```
 
+## From AuthKit's chain
+
+`social()` on `AuthKit::configure()` sets this config from a provider's `register()`. Anything not
+named keeps its configured value.
+
+```php
+AuthKit::configure()
+    ->features(Feature::Registration, Feature::SocialLogin)
+    ->social(fn (SocialSetup $social) => $social
+        ->provider(SocialProvider::GITHUB, clientId: $id, clientSecret: $secret, redirect: $callback)
+        ->linkByVerifiedEmail(false)
+        ->afterLogin('/home'));
+```
+
+Social sign-in is an AuthKit feature, and `features()` takes the whole list: name every feature you
+use. The providers named on the chain replace the `providers` list. Also: `registrationGuards()`,
+`guard()`, `prefix()`, `routeNames()`, `middleware()`, `failedRedirect()`, `usingPublishedRoutes()`,
+`api()` and `disable()`.
+
 ## Main settings
 
 | Key | Type | Default | Purpose |
@@ -87,6 +106,10 @@ file to override settings. Laravel's config merge is shallow, so replace nested 
 `web` or `ui` as a whole when customizing them.
 
 ## Linking
+
+`linking.by_verified_email` (default `true`) lets a provider that proved an address sign into the
+account holding it. Set `false` and that sign-in fails; the holder connects the provider after
+signing in their usual way.
 
 `linking.implicit_on_callback` (`AUTHKIT_SOCIAL_IMPLICIT_LINKING`) decides whether finishing a
 provider callback may attach an unlinked identity to whoever is signed in. It is **false**, and

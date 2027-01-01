@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Simtabi\Laranail\AuthKit\Social\Providers;
 
+use Closure;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Simtabi\Laranail\Package\Tools\Package;
@@ -13,6 +14,8 @@ use Simtabi\Laranail\AuthKit\Support\AuthKit;
 use Simtabi\Laranail\AuthKit\Social\Contracts;
 use SocialiteProviders\Apple\AppleExtendSocialite;
 use SocialiteProviders\Manager\SocialiteWasCalled;
+use Simtabi\Laranail\AuthKit\Support\AuthKitBuilder;
+use Simtabi\Laranail\AuthKit\Social\Support\SocialSetup;
 use Simtabi\Laranail\AuthKit\Social\Enums\SocialProvider;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
@@ -70,6 +73,14 @@ class SocialServiceProvider extends PackageServiceProvider
 
     public function packageRegistered(): void
     {
+        // `->social(...)` in AuthKit's chain: providers, linking, paths and the rest of this config.
+        AuthKitBuilder::macro('social', function (Closure $social): AuthKitBuilder {
+            /** @var AuthKitBuilder $this */
+            $social(app(SocialSetup::class));
+
+            return $this;
+        });
+
         $this->app->bind(abstract: Contracts\SocialRedirectActionInterface::class, concrete: Actions\SocialRedirectAction::class);
         $this->app->bind(abstract: Contracts\SocialCallbackActionInterface::class, concrete: Actions\SocialCallbackAction::class);
         $this->app->bind(abstract: Contracts\CreateSocialAccountActionInterface::class, concrete: Actions\CreateSocialAccountAction::class);

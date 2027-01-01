@@ -122,6 +122,11 @@ class ResolveSocialIdentity implements ResolveSocialIdentityInterface
         $email = $this->normalizedVerifiedEmail($provider, $identity);
 
         if ($email !== null && ($existingUser = $this->findUserByEmail($userModel, $email)) !== null) {
+            // The application may want a provider added only by someone already signed in.
+            if (! SocialConfig::get('linking.by_verified_email', true)) {
+                return null;
+            }
+
             // The database decides what "equal" means, and an accent-insensitive collation finds an
             // account at another mailbox. The provider vouched for this address only.
             if ($existingUser instanceof Model && Str::lower((string) $existingUser->getAttribute('email')) !== $email) {

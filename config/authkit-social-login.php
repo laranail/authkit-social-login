@@ -103,6 +103,10 @@ return [
         // address: whoever registered it never proved it. Set true only if nobody can register in
         // an address they do not hold.
         'trust_unverified_accounts' => false,
+
+        // A provider that proved an address signs into the account holding it and links itself.
+        // Set false to refuse that: the holder signs in their usual way and connects the provider.
+        'by_verified_email' => true,
     ],
 
     /*
