@@ -9,6 +9,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `linking.by_verified_email`: set `false` to stop a provider sign-in attaching itself to an account
+  by its address. On by default.
+
+### Added
+
 - A preset mount with its own `domain` serves its social routes on that host only. A provider returns
   to the one `redirect` in `config/services.php`, so give it as a path (`/auth/social/google/callback`)
   or register each host's callback with the provider.

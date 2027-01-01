@@ -274,3 +274,18 @@ it('does not link an Apple identity whose email_verified is the string false', f
     expect($user)->toBeNull()
         ->and(Social::query()->count())->toBe(0);
 });
+
+it('signs nobody in and links nothing by address when linking by email is off', function (): void {
+    config()->set('laranail.authkit-social-login.linking.by_verified_email', false);
+    User::factory()->create(['email' => 'john@example.com']);
+
+    $user = app(ResolveSocialIdentity::class)->execute(
+        provider: SocialProvider::GOOGLE,
+        identity: ExternalIdentity::fromSocialite(socialiteUser()),
+        guard: 'web',
+    );
+
+    expect($user)->toBeNull()
+        ->and(Social::query()->count())->toBe(0)
+        ->and(User::query()->count())->toBe(1);
+});

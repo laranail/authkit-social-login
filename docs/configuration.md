@@ -88,6 +88,10 @@ file to override settings. Laravel's config merge is shallow, so replace nested 
 
 ## Linking
 
+`linking.by_verified_email` (default `true`) lets a provider that proved an address sign into the
+account holding it. Set `false` and that sign-in fails; the holder connects the provider after
+signing in their usual way.
+
 `linking.implicit_on_callback` (`AUTHKIT_SOCIAL_IMPLICIT_LINKING`) decides whether finishing a
 provider callback may attach an unlinked identity to whoever is signed in. It is **false**, and
 deprecated: connecting a provider deliberately goes through AuthKit's identity linking. See
