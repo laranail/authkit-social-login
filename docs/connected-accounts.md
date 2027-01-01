@@ -17,10 +17,16 @@ transaction and dispatches no `IdentityUnlinked`, since nobody chose to unlink a
 
 ## Disconnecting asks for the password
 
-An account whose holder chose a password must give it to remove a provider: in the request body, or
+An account must give its password to remove a provider, unless it is recorded as never having chosen
+one: in the request body, or
 by having confirmed it within `auth.password_timeout`, the rule connecting uses. A wrong password
-counts toward lockout. A JSON client gets 423 `password_confirmation_required`. An account with no
-recorded password origin is not asked. The rule is on the route
+counts toward lockout. A JSON client gets 423 `password_confirmation_required`.
+
+An account with nothing recorded, such as every migrated user, is asked. One that never knew its
+password sets one through the reset flow. To stop asking, either record the origin for existing
+accounts (laranail/password, `PasswordOrigin::Generated` for those a provider created) or set
+`unlink.confirm_unrecorded_password` to `false`, which asks only an account recorded as having chosen
+one. The rule is on the route
 (`Http\Middleware\ConfirmPasswordBeforeUnlink`); code that calls `UnlinkSocialAccountInterface`
 itself checks for itself.
 

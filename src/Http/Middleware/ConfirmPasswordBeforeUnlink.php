@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Contracts\Auth\Factory;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Simtabi\Laranail\AuthKit\Social\Support\SocialConfig;
 use Simtabi\Laranail\AuthKit\Social\Support\SocialWebRoutes;
 use Simtabi\Laranail\AuthKit\Contracts\AccountLockoutInterface;
 use Simtabi\Laranail\AuthKit\Contracts\ChosenPasswordsInterface;
@@ -19,7 +20,10 @@ use Simtabi\Laranail\AuthKit\Contracts\PasswordNormalizerInterface;
  * Asks for a recent password before a sign-in method is removed, by the rule connecting one uses: a
  * session confirmed within `auth.password_timeout`, or the password in the request body.
  *
- * Only an account whose holder chose a password is asked; a provider-created one has none to type.
+ * An account recorded as never having chosen a password, as a provider-created one is, has none to
+ * type and is not asked. One with nothing recorded, such as a migrated account, is asked, since it
+ * may well have chosen its password; `unlink.confirm_unrecorded_password` set to `false` asks only
+ * an account recorded as having chosen one.
  */
 final readonly class ConfirmPasswordBeforeUnlink
 {
@@ -53,7 +57,12 @@ final readonly class ConfirmPasswordBeforeUnlink
     /** Whether this request still owes a password. */
     public function required(Request $request, Authenticatable $user): bool
     {
-        if ($this->chosenPasswords->chosen($user) !== true) {
+        $chosen = $this->chosenPasswords->chosen($user);
+
+        // No hash means nothing to type, whatever is or is not recorded.
+        if ($chosen === false
+            || (string) $user->getAuthPassword() === ''
+            || ($chosen === null && ! (bool) SocialConfig::get('unlink.confirm_unrecorded_password', true))) {
             return false;
         }
 

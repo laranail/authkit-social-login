@@ -120,6 +120,13 @@ return [
 
     'unlink' => [
         /*
+         * Removing a provider asks for a recent password unless the account is recorded as never
+         * having chosen one. An account with nothing recorded (every migrated user) is asked. Set
+         * false to ask only an account recorded as having chosen its password.
+         */
+        'confirm_unrecorded_password' => (bool) env(key: 'AUTHKIT_SOCIAL_UNLINK_CONFIRMS_UNRECORDED', default: true),
+
+        /*
          * @deprecated since the release after 0.2.1, removed in 1.0. Read only for an account with no
          * recorded password origin: with laranail/password installed, AuthKit records whether each
          * password was chosen, and this switch is ignored for that account. Install it instead.

@@ -7,6 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Removing a provider asked for no password when nothing recorded whether the account had chosen
+  one, which is every migrated user, so a session alone could unlink. It is now asked unless the
+  account is recorded as never having chosen one. `unlink.confirm_unrecorded_password` set to
+  `false` restores the old rule.
+
 ### Changed
 
 - Requires `laranail/authkit` `^0.7.0-rc.3`.

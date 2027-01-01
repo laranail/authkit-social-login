@@ -81,3 +81,25 @@ it('offers a password field on the connected accounts page', function (): void {
 
     $this->get('/auth/user/social-accounts')->assertSee('name="password"', false);
 });
+
+// An account with nothing recorded, such as every migrated user, may well have chosen its password.
+
+it('asks for the password when nothing records whether one was chosen', function (): void {
+    chosenPasswordAccount($this, chosen: null);
+
+    $this->deleteJson('/auth/user/social-accounts/google')->assertStatus(423);
+    expect(Social::query()->count())->toBe(2);
+
+    $this->delete('/auth/user/social-accounts/google', ['password' => TestCredentials::password()])
+        ->assertSessionHasNoErrors();
+    expect(Social::query()->count())->toBe(1);
+});
+
+it('asks nothing of an unrecorded account when that is switched off', function (): void {
+    config()->set('laranail.authkit-social-login.unlink.confirm_unrecorded_password', false);
+    chosenPasswordAccount($this, chosen: null);
+
+    $this->delete('/auth/user/social-accounts/google')->assertSessionHasNoErrors();
+
+    expect(Social::query()->count())->toBe(1);
+});

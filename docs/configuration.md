@@ -41,6 +41,7 @@ use. The providers named on the chain replace the `providers` list. Also: `regis
 | `api.pkce` | string array | `['google', 'github', 'x']` | Providers also asked for PKCE (S256) on the API. |
 | `registration.guards` | string array | `[]` | Guards besides the primary one where a first provider sign-in may create an account. |
 | `linking.trust_unverified_accounts` | bool | `false` | Link by address to a model without `MustVerifyEmail` whose `email_verified_at` is empty. |
+| `unlink.confirm_unrecorded_password` | bool | `true` | Removing a provider asks for the password when nothing records whether one was chosen. |
 | `unlink.trust_password_column` | bool | `false` | Deprecated, removed in 1.0. Read only for an account with no recorded password origin; see [connected accounts](connected-accounts.md). |
 
 Laravel merges a published file over the shipped one a top-level key at a time, so a file published
