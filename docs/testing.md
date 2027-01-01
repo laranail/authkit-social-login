@@ -28,7 +28,9 @@ passed in `services.apple.guzzle`, and the keys endpoint by the `socialite:Apple
 driver reads before it would fetch. It needs `socialiteproviders/apple` 6.1 or later, the package's
 floor: 5.x checked neither a token's audience nor its nonce. The package also refuses
 `lcobucci/jwt` before 4.2: apple 6.1 reads `HasClaimWithValue`, which 4.2 introduced, although its own
-constraint still admits 4.1.5, so a lowest install would answer every Apple callback with a 500.
+constraint still admits 4.1.5, so a lowest install would answer every Apple callback with a 500. It
+refuses `firebase/php-jwt` before 7.0.5 too: older releases encode an RSA public key that OpenSSL 4
+rejects. `tests/Architecture/DependencyFloorsTest.php` holds these entries.
 
 ## Package guard coverage
 

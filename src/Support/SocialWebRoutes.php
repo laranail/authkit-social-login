@@ -6,6 +6,12 @@ namespace Simtabi\Laranail\AuthKit\Social\Support;
 
 use Illuminate\Support\Facades\Route;
 use Simtabi\Laranail\AuthKit\Support\AuthKit;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController;
+use Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink;
+use Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialCallbackController;
+use Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController;
 
 final class SocialWebRoutes
 {
@@ -93,7 +99,7 @@ final class SocialWebRoutes
         return (string) SocialConfig::get('web.after_login', '/dashboard');
     }
 
-    /** @param array{guard: string, prefix: string, name: string, primary?: bool} $mount
+    /** @param array{guard: string, prefix: string, name: string, primary?: bool, domain?: string} $mount
      * @param array<int, string> $middleware
      */
     private static function registerMount(array $mount, array $middleware, string $preset): void
@@ -105,49 +111,70 @@ final class SocialWebRoutes
             ? $preset::csrfMiddleware()
             : self::csrfMiddleware();
 
+        $domain = $mount['domain'] ?? null;
+
+        // A mount with no host answers on every one, including a host another mount claims.
+        $refusal = '\\Simtabi\\Laranail\\AuthKit\\Preset\\Http\\Middleware\\RefuseForeignMountHost';
+
+        if ($domain === null && self::presetAvailable($preset) && method_exists($preset, 'mountDomains')
+            && $preset::mountDomains() !== [] && class_exists($refusal)) {
+            $middleware = [...$middleware, $refusal];
+        }
+
+        $routes = function () use ($name, $guard, $prefix, $middleware, $csrfMiddleware): void {
+            // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+            Route::name($name)->group(function () use ($guard, $prefix, $middleware, $csrfMiddleware): void {
+                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                Route::prefix($prefix)->middleware([...$middleware, 'throttle:' . self::SIGN_IN_THROTTLE, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::get('/social/{provider}', WebSocialRedirectController::class)
+                        ->name('social.redirect');
+
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::match(['GET', 'POST'], '/social/{provider}/callback', WebSocialCallbackController::class)
+                        ->withoutMiddleware($csrfMiddleware)
+                        ->name('social.callback');
+                });
+
+                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                Route::prefix($prefix)->middleware([...$middleware, 'auth:' . $guard])->group(function () use ($csrfMiddleware): void {
+                    // Connecting is declared by reaching these endpoints, which sit behind `auth`,
+                    // rather than inferred from being signed in while reaching the guest sign-in pair.
+                    // A state-changing start is POST-only, CSRF-protected and strictly throttled: a GET
+                    // would let the recent-auth password land in URLs, logs and browser history.
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::post('/social/{provider}/connect', [WebSocialConnectController::class, 'start'])
+                        ->middleware([
+                            'throttle:' . self::CONNECT_THROTTLE,
+                            VerifyCsrfWhenSessionExists::class . ':' . $csrfMiddleware,
+                        ])
+                        ->name('social.connect');
+
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::match(['GET', 'POST'], '/social/{provider}/connect/callback', [WebSocialConnectController::class, 'callback'])
+                        ->withoutMiddleware($csrfMiddleware)
+                        ->name('social.connect.callback');
+
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::get('/user/social-accounts', [SocialAccountsController::class, 'index'])
+                        ->name('user-social-accounts.index');
+
+                    // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
+                    Route::delete('/user/social-accounts/{provider}', [SocialAccountsController::class, 'destroy'])
+                        ->middleware(ConfirmPasswordBeforeUnlink::class)
+                        ->name('user-social-accounts.destroy');
+                });
+            });
+        };
+
+        if ($domain === null) {
+            $routes();
+
+            return;
+        }
+
         // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-        Route::name($name)->group(function () use ($guard, $prefix, $middleware, $csrfMiddleware): void {
-            // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-            Route::prefix($prefix)->middleware([...$middleware, 'throttle:' . self::SIGN_IN_THROTTLE, 'guest:' . $guard])->group(function () use ($csrfMiddleware): void {
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::get('/social/{provider}', \Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialRedirectController::class)
-                    ->name('social.redirect');
-
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::match(['GET', 'POST'], '/social/{provider}/callback', \Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialCallbackController::class)
-                    ->withoutMiddleware($csrfMiddleware)
-                    ->name('social.callback');
-            });
-
-            // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-            Route::prefix($prefix)->middleware([...$middleware, 'auth:' . $guard])->group(function () use ($csrfMiddleware): void {
-                // Connecting is declared by reaching these endpoints, which sit behind `auth`,
-                // rather than inferred from being signed in while reaching the guest sign-in pair.
-                // A state-changing start is POST-only, CSRF-protected and strictly throttled: a GET
-                // would let the recent-auth password land in URLs, logs and browser history.
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::post('/social/{provider}/connect', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController::class, 'start'])
-                    ->middleware([
-                        'throttle:' . self::CONNECT_THROTTLE,
-                        \Simtabi\Laranail\AuthKit\Social\Http\Middleware\VerifyCsrfWhenSessionExists::class . ':' . $csrfMiddleware,
-                    ])
-                    ->name('social.connect');
-
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::match(['GET', 'POST'], '/social/{provider}/connect/callback', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\WebSocialConnectController::class, 'callback'])
-                    ->withoutMiddleware($csrfMiddleware)
-                    ->name('social.connect.callback');
-
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::get('/user/social-accounts', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController::class, 'index'])
-                    ->name('user-social-accounts.index');
-
-                // @facade-call-exempt: Static route composition API registers Laravel routes or reads the current mount at call time.
-                Route::delete('/user/social-accounts/{provider}', [\Simtabi\Laranail\AuthKit\Social\Http\Controllers\SocialAccountsController::class, 'destroy'])
-                    ->middleware(\Simtabi\Laranail\AuthKit\Social\Http\Middleware\ConfirmPasswordBeforeUnlink::class)
-                    ->name('user-social-accounts.destroy');
-            });
-        });
+        Route::domain($domain)->group($routes);
     }
 
     private static function csrfMiddleware(): string
