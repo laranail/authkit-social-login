@@ -7,33 +7,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
-
-- Requires `laranail/authkit` `^0.7.0-rc.3`.
-
-### Added
-
-- `social()` on AuthKit's fluent chain, to set providers, linking and paths from a service provider.
-- `linking.by_verified_email`: set `false` to stop a provider sign-in attaching itself to an account
-  by its address. On by default.
-
-### Added
-
-- A preset mount with its own `domain` serves its social routes on that host only. A provider returns
-  to the one `redirect` in `config/services.php`, so give it as a path (`/auth/social/google/callback`)
-  or register each host's callback with the provider.
-
-### Fixed
-
-- `firebase/php-jwt` below 7.0.5 is now refused. Older releases encode an RSA public key that
-  OpenSSL 4 rejects, so every Sign in with Apple callback failed on such a system.
-
 ## [0.6.0] - 2027-01-05
 
 **Breaking:** `laranail/authkit` `^0.7` is required; 0.6 is no longer supported.
 
 ### Security
 
+- Removing a provider asked for no password when nothing recorded whether the account had chosen
+  one, which is every migrated user, so a session alone could unlink. It is now asked unless the
+  account is recorded as never having chosen one. `unlink.confirm_unrecorded_password` set to
+  `false` restores the old rule.
 - A wrong password given to start a provider link counts once toward account lockout. AuthKit 0.7
   counts it itself, and this package counted it a second time.
 - A Socialite driver that had resolved somebody answered the next callback with that person, without
@@ -70,6 +53,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Removing a provider from an account with a chosen password asks for that password, unless the
   session confirmed it recently. **Breaking** for a published view or client that sends none.
 - The browser sign-in and connect flows use PKCE (`web.pkce`: Google, GitHub and X).
+
+### Changed
+
+- Requires `laranail/authkit` `^0.7.0-rc.3`.
+
+### Added
+
+- `social()` on AuthKit's fluent chain, to set providers, linking and paths from a service provider.
+- `linking.by_verified_email`: set `false` to stop a provider sign-in attaching itself to an account
+  by its address. On by default.
+- A preset mount with its own `domain` serves its social routes on that host only. A provider returns
+  to the one `redirect` in `config/services.php`, so give it as a path (`/auth/social/google/callback`)
+  or register each host's callback with the provider.
+
+### Fixed
+
+- `firebase/php-jwt` below 7.0.5 is now refused. Older releases encode an RSA public key that
+  OpenSSL 4 rejects, so every Sign in with Apple callback failed on such a system.
 
 ## [0.5.0] - 2026-12-30
 
