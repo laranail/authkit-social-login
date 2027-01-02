@@ -15,6 +15,17 @@ use Simtabi\Laranail\AuthKit\Social\Contracts\ResolveSocialIdentityInterface;
 // two mailboxes, and the provider vouched for only one of them.
 
 beforeEach(function (): void {
+    $driver = DB::connection()->getDriverName();
+
+    // MySQL and MariaDB fold accents with their default collation; SQLite is given one that does.
+    if (in_array($driver, ['mysql', 'mariadb'], true)) {
+        return;
+    }
+
+    if ($driver !== 'sqlite') {
+        $this->markTestSkipped("{$driver} does not ignore accents by default.");
+    }
+
     $fold = static fn (string $a, string $b): int => strcmp(
         strtr(mb_strtolower($a), ['é' => 'e']),
         strtr(mb_strtolower($b), ['é' => 'e']),

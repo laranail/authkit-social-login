@@ -30,7 +30,7 @@ it('checks and removes a link inside one transaction, locking the account first'
 
     $inside = array_values(array_filter($queries, static fn (array $query): bool => $query[1] > $outside));
 
-    expect($inside[0][0] ?? '')->toContain('"users"')
+    expect($inside[0][0] ?? '')->toContain(DB::connection()->getQueryGrammar()->wrapTable('users'))
         ->and(array_filter($inside, static fn (array $query): bool => str_starts_with($query[0], 'delete')))->not->toBeEmpty()
         ->and(array_filter($inside, static fn (array $query): bool => str_starts_with($query[0], 'select') && str_contains($query[0], 'social')))->not->toBeEmpty();
 });
